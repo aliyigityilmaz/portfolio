@@ -3,680 +3,193 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ali Yiğit Yılmaz — Oyun Geliştirici</title>
-  <meta name="description" content="Oyun Geliştirici & Triarch Interactive Kurucu Ortağı. Oyun Tasarımı mezunu, İstanbul.">
+  <title>Ali Yiğit Yılmaz · Game Developer</title>
+  <meta name="description" content="Gameplay and systems programmer and game designer. Co-founder of Triarch Interactive. Steam and mobile games built in Unity.">
+  <meta name="theme-color" content="#07080b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310131a'/%3E%3Ccircle cx='20' cy='32' r='7' fill='%238b7bff'/%3E%3Ccircle cx='46' cy='20' r='6' fill='%235ee6b5'/%3E%3Ccircle cx='46' cy='44' r='6' fill='%23ffcf5a'/%3E%3Cpath d='M26 30 C 34 30, 34 21, 40 21 M26 34 C 34 34, 34 43, 40 43' stroke='%23e9edf5' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ali Yiğit Yılmaz · Game Developer">
+  <meta property="og:description" content="Gameplay and systems programmer and game designer. Steam and mobile games built in Unity.">
+  <meta property="og:url" content="https://aliyigityilmaz.github.io/portfolio/">
+  <meta property="og:image" content="https://aliyigityilmaz.github.io/portfolio/assets/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Lilita+One&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <div id="intro" class="intro">
-    <canvas id="intro-canvas"></canvas>
-    <div class="crt-lines"></div>
-    <div class="crt-vignette"></div>
-    <div class="intro-content">
-      <div class="boot-box">
-        <div class="boot-header">
-          <span class="boot-brand">AYY SYSTEMS</span>
-          <span class="boot-ver">BIOS v2.6.1</span>
-        </div>
-        <div class="boot-divider"></div>
-        <div id="boot-lines" class="boot-lines">
-          <div class="boot-line" data-delay="0">RAM CHECK ................ <span class="ok">64K OK</span></div>
-          <div class="boot-line" data-delay="400">PORTFOLIO MODULE ......... <span class="ok">FOUND</span></div>
-          <div class="boot-line" data-delay="800">GAME RECORDS ............. <span class="ok">LOADED</span></div>
-          <div class="boot-line" data-delay="1200">PLAYER ONE READY ......... <span class="ok">YES</span></div>
-        </div>
-        <div class="boot-divider"></div>
-        <div id="name-block" class="name-block">
-          <div class="insert-coin">— INSERT COIN —</div>
-          <h1 class="player-name">ALI YİĞİT<br>YILMAZ</h1>
-          <div class="player-title">GAME DEVELOPER &nbsp;·&nbsp; CO-FOUNDER</div>
-          <div class="score-row">
-            <span>HI-SCORE</span>
-            <span class="score-val">006</span>
-            <span>YRS EXP</span>
+<header id="site-header">
+  <a href="#top" class="logo">ali.yigit.<b>yilmaz</b>()</a>
+  <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav id="site-nav">
+    <a href="#steam">Steam</a>
+    <a href="#board">Design board</a>
+    <a href="#systems">Systems</a>
+    <a href="#projects">Projects</a>
+    <a href="#mobile">Mobile</a>
+    <a href="#contact">Contact</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- HERO: the developer node and what it outputs -->
+  <section class="hero" id="top"><div class="wrap">
+    <div class="hero-row" id="herograph">
+      <svg class="wires" fill="none" stroke-width="2.5" aria-hidden="true"></svg>
+      <div class="node me">
+        <div class="hd">Developer · Triarch Interactive</div>
+        <div class="bd">
+          <img src="assets/ben.webp" width="700" height="708" alt="Ali Yiğit Yılmaz">
+          <div>
+            <h1>Ali Yiğit Yılmaz</h1>
+            <p>Gameplay and systems programmer who designs the games he builds. Co-founder of <a href="https://triarchinteractive.com" target="_blank" rel="noopener">Triarch Interactive</a>.</p>
           </div>
         </div>
-        <div id="press-start-wrap" class="press-start-wrap">
-          <button id="intro-start" class="press-start">PRESS START</button>
-          <span id="intro-skip" class="skip-link">[ skip ]</span>
+        <div class="outs">
+          <span class="pin out" data-n="o1">Gameplay code</span>
+          <span class="pin out" data-n="o2">Systems &amp; netcode</span>
+          <span class="pin out" data-n="o3">Game &amp; level design</span>
+          <span class="pin out" data-n="o4">Art pipeline</span>
+        </div>
+        <div class="ctas">
+          <a class="btn pri" href="#steam">See my games</a>
+          <a class="btn" href="#contact">Get in touch</a>
+          <a class="btn" href="https://www.linkedin.com/in/aliyigityilmaz/" target="_blank" rel="noopener">LinkedIn</a>
         </div>
       </div>
+      <div class="spacer"></div>
+      <div class="results">
+        <div class="node res" data-n="r1" style="--c:var(--mi)"><span class="pin"></span><b>C# / Unity, 6 years</b><span>Player controllers, crafting, inventories, UI code</span></div>
+        <div class="node res" data-n="r2" style="--c:var(--vi)"><span class="pin"></span><b>Mirror + Steamworks</b><span>Lobbies, matchmaking, procedural generation</span></div>
+        <div class="node res" data-n="r3" style="--c:var(--go)"><span class="pin"></span><b>Core loops &amp; levels</b><span>Shop and crafting loops, difficulty curves</span></div>
+        <div class="node res" data-n="r4" style="--c:var(--co)"><span class="pin"></span><b>Lighting, VFX, shaders</b><span>HDRP lighting, VFX, store art</span></div>
+      </div>
     </div>
-  </div>
+  </div></section>
 
-  <div id="site" style="display:none;">
-    <div class="crt-lines site-crt"></div>
+  <!-- STEAM -->
+  <section class="blk" id="steam"><div class="wrap">
+    <h2 data-reveal>On Steam</h2>
+    <p class="intro" data-reveal>Three PC games from Triarch Interactive. Each node's inputs are what I brought to it; the output is where you can play it.</p>
+    <div class="games" id="games"></div>
+  </div></section>
 
-    <header id="site-header">
-      <a href="#top" class="logo">
-        <span class="logo-px">AYY</span>
-        <span class="logo-name">Ali Yiğit Yılmaz</span>
+  <!-- DESIGN BOARD -->
+  <section class="blk" id="board"><div class="wrap">
+    <h2 data-reveal>On the design board</h2>
+    <p class="intro" data-reveal>What I'm building now. Tinker's Nook is my main project: I design it, write all of the code and lead the team.</p>
+    <div class="board" data-reveal>
+      <svg class="wires" fill="none" stroke-width="2.5" aria-hidden="true"></svg>
+      <div class="node bn big" data-n="tn" style="left:30px;top:40px"><div class="hd">Tinker's Nook · current</div><img src="assets/games/tinkersnook.webp" width="748" height="896" alt="Tinker's Nook cover art" loading="lazy"><div class="b">2D cozy shop management. Design, all code, team lead. <a href="https://store.steampowered.com/app/5192760/Tinkers_Nook/" target="_blank" rel="noopener">Wishlist on Steam</a></div></div>
+      <div class="node bn mi" data-n="craft" style="left:420px;top:40px"><div class="hd">system</div><div class="b"><b>Crafting loop</b>gather → craft → stock</div></div>
+      <div class="node bn mi" data-n="shop" style="left:420px;top:210px"><div class="hd">system</div><div class="b"><b>Shop loop</b>customers, prices, rhythm</div></div>
+      <div class="node bn mi" data-n="prog" style="left:720px;top:120px"><div class="hd">system</div><div class="b"><b>Progression</b>unlocks and upgrades</div></div>
+      <div class="node bn" data-n="ui" style="right:20px;top:250px;width:190px"><div class="hd">design</div><div class="b"><b>UI flow</b>every screen in-house</div></div>
+      <div class="node bn vi" data-n="ec" style="left:640px;top:330px;width:250px"><div class="hd">next project</div><div class="b"><b>Endless Check</b>mastery, a difficulty curve you can feel</div></div>
+    </div>
+  </div></section>
+
+  <!-- SYSTEMS -->
+  <section class="blk" id="systems"><div class="wrap">
+    <h2 data-reveal>Systems I've built</h2>
+    <p class="intro" data-reveal>The programming under the games, from netcode to dialogue.</p>
+    <div class="sys" id="sys"></div>
+  </div></section>
+
+  <!-- SIDE PROJECTS -->
+  <section class="blk" id="projects"><div class="wrap">
+    <h2 data-reveal>Side projects</h2>
+    <p class="intro" data-reveal>Student and personal work: experiments, jam games, learning by doing. The <a href="https://aliyigityilmaz.itch.io" target="_blank" rel="noopener">full library is on itch.io</a>.</p>
+    <div class="side">
+      <a class="node sp" data-reveal href="https://aliyigityilmaz.itch.io" target="_blank" rel="noopener">
+        <div class="hd">Graduation prototype</div>
+        <img src="assets/games/personal3.webp" width="315" height="250" alt="Sylvara title art" loading="lazy">
+        <div class="b"><b>Sylvara</b>Turn-based open world RPG. I built every system outside combat: player controller, inventory, crafting, time, puzzles, dialogue, quests and all UI.</div>
       </a>
-      <nav>
-        <a href="#about" data-i18n="nav_about">ABOUT</a>
-        <a href="#games" data-i18n="nav_games">GAMES</a>
-        <a href="#personal" data-i18n="nav_arcade">ARCADE</a>
-        <a href="#skills" data-i18n="nav_skills">SKILLS</a>
-        <a href="#contact" data-i18n="nav_contact">CONTACT</a>
-      </nav>
-      <div class="header-right">
-        <div class="lang-switcher">
-          <button class="lang-btn" data-lang="tr">
-            <img src="assets/flags/tr.png" alt="TR">
-            <span>TR</span>
-          </button>
-          <button class="lang-btn active" data-lang="en">
-            <img src="assets/flags/en.png" alt="EN">
-            <span>EN</span>
-          </button>
-          <button class="lang-btn" data-lang="de">
-            <img src="assets/flags/de.png" alt="DE">
-            <span>DE</span>
-          </button>
-        </div>
-        <div class="credit-display">
-          <span class="credit-label">CREDITS</span>
-          <span class="credit-val">03</span>
-        </div>
-      </div>
-    </header>
+      <a class="node sp" data-reveal href="https://aliyigityilmaz.itch.io" target="_blank" rel="noopener">
+        <div class="hd">Erasmus capstone</div>
+        <img src="assets/games/personal1.webp" width="315" height="250" alt="Lightyears title art" loading="lazy">
+        <div class="b"><b>Lightyears</b>A full bullet hell: enemy AI and behaviour trees, weapons, skill trees, upgrades and multi-phase boss fights. All mine.</div>
+      </a>
+      <button class="node sp arcade" data-reveal type="button" id="arcade-play-btn">
+        <div class="hd">Playable here</div>
+        <span class="cab" aria-hidden="true"><span>▶</span></span>
+        <div class="b"><b>Pocket arcade</b>Five tiny games I wrote for this site. Play them right in the browser.</div>
+      </button>
+    </div>
+  </div></section>
 
-    <section class="hero" id="top">
-      <div class="hero-scanlines"></div>
-      <div class="hero-left">
-        <div class="hero-eyebrow">
-          <span class="marquee-track" data-i18n="marquee">
-            GAME DEV &nbsp;·&nbsp; CO-FOUNDER &nbsp;·&nbsp; ISTANBUL &nbsp;·&nbsp; GAME DESIGN GRADUATE &nbsp;·&nbsp;&nbsp;
-            GAME DEV &nbsp;·&nbsp; CO-FOUNDER &nbsp;·&nbsp; ISTANBUL &nbsp;·&nbsp; GAME DESIGN GRADUATE &nbsp;·&nbsp;&nbsp;
-          </span>
-        </div>
-        <h2 class="hero-title">
-          <span class="ht-main">ALI YİĞİT<br>YILMAZ</span>
-          <span class="ht-sub hero-role" data-i18n="hero_role">GAME DEVELOPER / DESIGNER</span>
-        </h2>
-        <p class="hero-desc" data-i18n="hero_desc">
-          Game developer &amp; co-founder of Triarch Interactive.<br>
-          Making games people actually want to play.
-        </p>
-        <div class="hero-actions">
-          <a href="#games" class="btn-arcade" data-i18n="hero_btn_work">SEE MY WORK</a>
-          <a href="https://www.linkedin.com/in/aliyigityilmaz/" target="_blank" class="btn-outline">LINKEDIN ↗</a>
-          <a href="#contact" class="btn-outline" data-i18n="hero_btn_contact">GET IN TOUCH</a>
-        </div>
-        <div class="wip-ticker">
-          <span class="ticker-label" data-i18n="ticker_label">NOW PLAYING:</span>
-          <span class="ticker-val" data-i18n="ticker_1">Tinker's Nook — Designer &amp; Developer</span>
-          <span class="ticker-val" data-i18n="ticker_2">Take That Shot — Developer</span>
-        </div>
-      </div>
-      <div class="hero-right">
-        <div class="photo-frame">
-          <div class="photo-inner">
-            <img src="assets/ben.png" alt="Ali Yiğit Yılmaz">
-            <div class="photo-placeholder">
-              <span class="ph-icon">👤</span>
-              <span class="ph-text">PHOTO<br>HERE</span>
-              <span class="ph-hint">assets/ben.png</span>
-            </div>
-          </div>
-          <div class="photo-label">ALI YİĞİT YILMAZ</div>
-          <div class="photo-sub">GAME DEVELOPER</div>
-        </div>
-      </div>
-    </section>
+  <!-- MOBILE: the joyful part -->
+  <section class="joy" id="mobile">
+    <span class="spark" style="left:12%;top:14%"></span>
+    <span class="spark" style="right:14%;top:20%;animation-delay:-1s;background:var(--mi)"></span>
+    <span class="spark" style="left:18%;top:58%;animation-delay:-.5s;background:var(--co)"></span>
+    <span class="spark" style="right:20%;top:62%;animation-delay:-1.8s;background:#6fc9ff"></span>
+    <h2 data-reveal>Mobile Games!</h2>
+    <p class="sub" data-reveal>Ten little games on Google Play. The gold ones I designed too.</p>
+    <div class="stage">
+      <div class="rainbow"></div>
+      <div id="orbit"></div>
+      <span class="cloud c-l"></span><span class="cloud c-r"></span>
+      <div class="cap" id="cap" aria-live="polite"></div>
+    </div>
+    <div class="jelly" id="jelly"></div>
+  </section>
 
-    <section id="about" class="section reveal">
-      <div class="sec-tag" data-i18n="about_tag">// 01 — ABOUT</div>
-      <div class="about-grid">
-        <div class="about-text">
-          <h2 class="sec-title" data-i18n="about_title">PLAYER<br>PROFILE</h2>
-          <div class="about-body">
-            <p data-i18n="about_p1">
-              I'm Ali Yiğit — full-stack game developer and co-founder of
-              <a href="https://triarchinteractive.com" target="_blank" class="tlink">Triarch Interactive</a>.
-              Making games since 2021; studied in Istanbul and Germany. Around 6 years total, 3 professional.
-            </p>
-            <p data-i18n="about_p2">
-              Google Game &amp; App Academy alumnus. I own the full pipeline — from game design and level design to code, VFX, UI, and Steam integration. Unity is my primary tool and I know it deeply. I work in small, focused teams that actually ship.
-            </p>
-            <p data-i18n="about_p3">
-              What drives me is seeing a system come alive — a dialogue tree branching at exactly the right moment, an inventory that feels natural, a quest system tying story to mechanics. That moment when your code does exactly what it's supposed to? That's the feeling I'm chasing.
-            </p>
-          </div>
-          <div class="about-badges">
-            <span class="abadge" data-i18n="badge1">🎓 Game Design Graduate</span>
-            <span class="abadge" data-i18n="badge2">🏫 Istanbul &amp; Germany</span>
-            <span class="abadge" data-i18n="badge3">🏆 Google Game Academy</span>
-            <span class="abadge" data-i18n="badge4">📅 Started 2021</span>
-          </div>
-          <!-- School icons -->
-          <div class="school-icons">
-            <div class="school-icon-wrap" data-tooltip="İstanbul Aydın Üniversitesi">
-              <img src="assets/iauicon.png" alt="İstanbul Aydın Üniversitesi" class="school-icon">
-            </div>
-            <div class="school-icon-wrap" data-tooltip="Universität Europa">
-              <img src="assets/ueicon.png" alt="Universität Europa" class="school-icon">
-            </div>
-            <div class="school-icon-wrap" data-tooltip="Google Game &amp; App Academy">
-              <img src="assets/googleicon.png" alt="Google Game &amp; App Academy" class="school-icon">
-            </div>
-          </div>
-        </div>
-        <div class="about-stats">
-          <div class="stat-card">
-            <div class="stat-screen">
-              <div class="stat-label" data-i18n="stat_pc_titles">PC TITLES</div>
-              <div class="stat-val">5</div>
-              <div class="stat-unit" data-i18n="stat_games">GAMES</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-screen">
-              <div class="stat-label" data-i18n="stat_shipped">SHIPPED</div>
-              <div class="stat-val">1</div>
-              <div class="stat-unit" data-i18n="stat_steam">ON STEAM</div>
-            </div>
-          </div>
-          <div class="stat-card stat-mobile">
-            <div class="stat-screen">
-              <div class="stat-label" data-i18n="stat_mobile_titles">MOBILE TITLES</div>
-              <div class="stat-val">10</div>
-              <div class="stat-unit" data-i18n="stat_games">GAMES</div>
-            </div>
-          </div>
-          <div class="stat-card stat-mobile">
-            <div class="stat-screen">
-              <div class="stat-label" data-i18n="stat_shipped">SHIPPED</div>
-              <div class="stat-val">10</div>
-              <div class="stat-unit" data-i18n="stat_play">ON GOOGLE PLAY</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-screen">
-              <div class="stat-label" data-i18n="stat_years">YEARS ACTIVE</div>
-              <div class="stat-val">6</div>
-              <div class="stat-unit" data-i18n="stat_years_unit">YEARS</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-screen">
-              <div class="stat-label" data-i18n="stat_pro">PRO XP</div>
-              <div class="stat-val">3</div>
-              <div class="stat-unit" data-i18n="stat_years_unit">YEARS</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+</main>
 
-    <section id="games" class="section reveal">
-      <div class="sec-tag" data-i18n="games_tag">// 02 — PROFESSIONAL TITLES</div>
-      <h2 class="sec-title" data-i18n="games_title">STAGE<br>SELECT</h2>
-      <p class="games-studio-note" data-i18n="games_studio_note">// All titles below are developed under <a href="https://triarchinteractive.com" target="_blank" class="tlink">Triarch Interactive</a>.</p>
-
-      <div class="games-list">
-
-        <article class="game-card" data-status="live" data-accent="green">
-          <div class="gc-screen">
-            <img src="assets/games/keepitcontained.png" alt="Keep It Contained">
-            <div class="gc-screen-overlay">
-              <div class="gc-status live-badge">● <span data-i18n="status_live">LIVE</span></div>
-            </div>
-          </div>
-          <div class="gc-info">
-            <div class="gc-meta">
-              <span class="gc-platform">STEAM</span>
-              <span class="gc-year">2025</span>
-            </div>
-            <h3 class="gc-title">KEEP IT CONTAINED</h3>
-            <p class="gc-role" data-i18n="kic_role">Game Developer — Triarch Interactive</p>
-            <p class="gc-desc" data-i18n="kic_desc">My first commercially shipped title, and the project where I owned the entire production pipeline: core loop and systems design, gameplay programming, lighting, VFX, shader work, level design, UI design and implementation, plus the Steam store page and capsule art. It's where I learned, first-hand, what it actually takes to carry a game from concept to launch.</p>
-            <div class="gc-skills-label" data-i18n="gc_skills_label">SKILLS</div>
-            <div class="gc-skills">
-              <span class="gc-skill">Unity</span>
-              <span class="gc-skill">Gameplay Programming</span>
-              <span class="gc-skill">VFX &amp; Shaders</span>
-              <span class="gc-skill">Level Design</span>
-              <span class="gc-skill">UI/UX</span>
-            </div>
-            <div class="gc-actions">
-              <a href="https://store.steampowered.com/app/4251090/Keep_It_Contained/" target="_blank" class="btn-arcade-sm" data-i18n="btn_steam">GET ON STEAM</a>
-              <a href="https://keepitcontained.net" target="_blank" class="btn-line-sm">WEBSITE ↗</a>
-            </div>
-          </div>
-        </article>
-
-        <article class="game-card" data-status="dev" data-accent="cyan">
-          <div class="gc-screen gc-screen-dev">
-            <img src="assets/games/keepitchecked.png" alt="Keep It Checked">
-            <div class="gc-screen-overlay">
-              <div class="gc-status dev-badge">⬡ <span data-i18n="status_dev">IN DEVELOPMENT</span></div>
-            </div>
-          </div>
-          <div class="gc-info">
-            <div class="gc-meta">
-              <span class="gc-platform">STEAM</span>
-              <span class="gc-year">2026</span>
-            </div>
-            <h3 class="gc-title">KEEP IT CHECKED</h3>
-            <p class="gc-role" data-i18n="kic2_role">Game Developer — Triarch Interactive</p>
-            <p class="gc-desc" data-i18n="kic2_desc">The second entry in the series, built in Unity with a procedural-generation pipeline and HDRP for high-fidelity lighting and visuals. As with the first title, I own the full stack — gameplay systems, environment and level design, lighting, VFX, UI, and the Steam store presence — now with the production efficiency of a team that's shipped before.</p>
-            <div class="gc-skills-label" data-i18n="gc_skills_label">SKILLS</div>
-            <div class="gc-skills">
-              <span class="gc-skill">Unity</span>
-              <span class="gc-skill">Procedural Generation</span>
-              <span class="gc-skill">HDRP</span>
-              <span class="gc-skill">Lighting &amp; VFX</span>
-            </div>
-            <div class="gc-actions">
-              <a href="https://store.steampowered.com/app/4870720/Keep_It_Checked/?curator_clanid=45915996" target="_blank" class="btn-arcade-sm" data-i18n="btn_wishlist">WISHLIST ON STEAM</a>
-            </div>
-          </div>
-        </article>
-
-        <article class="game-card" data-status="dev" data-accent="pink">
-          <div class="gc-screen gc-screen-dev">
-            <img src="assets/games/tinkersnook.png" alt="Tinker's Nook">
-            <div class="gc-screen-overlay">
-              <div class="gc-status dev-badge">⬡ <span data-i18n="status_dev">IN DEVELOPMENT</span></div>
-            </div>
-          </div>
-          <div class="gc-info">
-            <div class="gc-meta">
-              <span class="gc-platform">STEAM</span>
-              <span class="gc-year">2026</span>
-            </div>
-            <h3 class="gc-title">TINKER'S NOOK</h3>
-            <p class="gc-role" data-i18n="tn_role">Game Designer &amp; Developer — Triarch Interactive</p>
-            <p class="gc-desc" data-i18n="tn_desc">A 2D cozy shop-management game where I own the full scope: game design, complete programming, and team leadership. Every system — from the crafting and shop loops to progression and UI — was planned and built by me, end to end.</p>
-            <div class="gc-skills-label" data-i18n="gc_skills_label">SKILLS</div>
-            <div class="gc-skills">
-              <span class="gc-skill">Unity</span>
-              <span class="gc-skill">Game Design</span>
-              <span class="gc-skill">Systems Design</span>
-              <span class="gc-skill">Team Leadership</span>
-              <span class="gc-skill">2D</span>
-            </div>
-            <div class="gc-actions">
-              <a href="https://store.steampowered.com/app/5192760/Tinkers_Nook/?curator_clanid=45915996" target="_blank" class="btn-arcade-sm" data-i18n="btn_wishlist">WISHLIST ON STEAM</a>
-            </div>
-          </div>
-        </article>
-
-        <article class="game-card" data-status="dev" data-accent="red">
-          <div class="gc-screen gc-screen-dev">
-            <img src="assets/games/takethatshot.png" alt="Take That Shot">
-            <div class="gc-screen-overlay">
-              <div class="gc-status dev-badge">⬡ <span data-i18n="status_dev">IN DEVELOPMENT</span></div>
-            </div>
-          </div>
-          <div class="gc-info">
-            <div class="gc-meta">
-              <span class="gc-platform">STEAM</span>
-              <span class="gc-year">2026</span>
-            </div>
-            <h3 class="gc-title">TAKE THAT SHOT</h3>
-            <p class="gc-role" data-i18n="tts_role">Game Developer &amp; Game Systems Designer — Triarch Interactive</p>
-            <p class="gc-desc" data-i18n="tts_desc">A multiplayer-focused title, and the project where I've grown the most as a systems designer. I build networked gameplay with Unity's Mirror framework and handle Steamworks integration for lobbies, matchmaking, and platform features. My focus is on the systems that make multiplayer feel reliable and fun: netcode architecture, session flow, and core gameplay design.</p>
-            <div class="gc-skills-label" data-i18n="gc_skills_label">SKILLS</div>
-            <div class="gc-skills">
-              <span class="gc-skill">Unity</span>
-              <span class="gc-skill">Mirror Networking</span>
-              <span class="gc-skill">Steamworks</span>
-              <span class="gc-skill">Multiplayer Systems</span>
-            </div>
-            <div class="gc-actions">
-              <a href="https://store.steampowered.com/app/5191330/Take_That_Shot/?curator_clanid=45915996" target="_blank" class="btn-arcade-sm" data-i18n="btn_wishlist">WISHLIST ON STEAM</a>
-              <a href="https://store.steampowered.com/app/5443510/Take_That_Shot_Demo/" target="_blank" class="btn-line-sm" data-i18n="btn_demo">PLAY FREE DEMO ↗</a>
-            </div>
-          </div>
-        </article>
-
-        <article class="game-card" data-status="dev" data-accent="purple">
-          <div class="gc-screen gc-screen-dev">
-            <img src="assets/games/endlesscheck.png" alt="Endless Check">
-            <div class="gc-screen-overlay">
-              <div class="gc-status dev-badge">⬡ <span data-i18n="status_dev">IN DEVELOPMENT</span></div>
-            </div>
-          </div>
-          <div class="gc-info">
-            <div class="gc-meta">
-              <span class="gc-platform">STEAM</span>
-              <span class="gc-year">2026</span>
-            </div>
-            <h3 class="gc-title">ENDLESS CHECK</h3>
-            <p class="gc-role" data-i18n="ec_role">Designer &amp; Developer — Triarch Interactive</p>
-            <p class="gc-desc" data-i18n="ec_desc">My most ambitious project to date, and the one where I wear every hat: game design, full systems architecture, gameplay programming, VFX, lighting, UI design and code, and the Steam store presence. It's where I've pushed my design thinking the furthest — meaningful player decisions, a difficulty curve you can actually feel, and systems that reward mastery.</p>
-            <div class="gc-skills-label" data-i18n="gc_skills_label">SKILLS</div>
-            <div class="gc-skills">
-              <span class="gc-skill">Unity</span>
-              <span class="gc-skill">Systems Architecture</span>
-              <span class="gc-skill">Gameplay Programming</span>
-              <span class="gc-skill">UI/UX</span>
-            </div>
-            <div class="gc-actions">
-              <span class="btn-soon" data-i18n="coming_soon">COMING SOON</span>
-            </div>
-          </div>
-        </article>
-
-      </div>
-    </section>
-
-    <section id="mobile" class="section reveal">
-      <div class="sec-tag" data-i18n="mobile_tag">// 03 — MOBILE TITLES</div>
-      <h2 class="sec-title" data-i18n="mobile_title">BONUS<br>STAGES</h2>
-      <p class="games-studio-note" data-i18n="mobile_note">// Mobile games I developed at Triarch Interactive — and designed, where marked — from concept to Google Play.</p>
-
-      <div class="mobile-grid">
-        <a class="mobile-card" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.wordbound" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/kaJHWPgVU7uUcCYe42VNAhbHsDdvgaZqHQ-f7wbtgwKXjGe7AeBonivvHXL937vtH-ih5i9MKrY9vVCJyKpzvw=s256-rw" alt="Wordbound" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_puzzle">PUZZLE</span>
-            <h3 class="mc-title">WORDBOUND</h3>
-            <span class="mc-role" data-i18n="mobile_role">DESIGN &amp; DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.idlekingdomisland" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/3r8eCrv4TM6ffo2x9in8rjvMDDGZM16fnRV4ihLY0KsYk50oUPSfgrTb8WsmB6OzX1ebIyPr24YxdJRabkCkVg=s256-rw" alt="Idle Kingdom Island" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_idle">IDLE SIMULATION</span>
-            <h3 class="mc-title">IDLE KINGDOM ISLAND</h3>
-            <span class="mc-role" data-i18n="mobile_role">DESIGN &amp; DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.tinyislandrescue" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/HzPQ8jthmaGH60if16ihycRzx3IyTjOoca-S3N75K5OHwhrkib2sulO_8dW5ljEeoXSzrHMndpkm9ki11FxLVQ=s256-rw" alt="Tiny Island Rescue" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_arcade">ARCADE</span>
-            <h3 class="mc-title">TINY ISLAND RESCUE</h3>
-            <span class="mc-role" data-i18n="mobile_role">DESIGN &amp; DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.wildwestrails" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/PoHads6EtVC8p9IPuupQO8oPd48Mq7H0jTnrrigoWN6S2g9Qlsc17TC3mTHploISQ8KnXP-56bI1x_r0YR8fIw=s256-rw" alt="Wild West Rails" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_sim">SIMULATION</span>
-            <h3 class="mc-title">WILD WEST RAILS</h3>
-            <span class="mc-role" data-i18n="mobile_role">DESIGN &amp; DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.tinytrain" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/fUGrg56pJIUpQ4NwkxfFNFwCj8qymDI-0VUD6zeym08jypzWPGm7zd8qOU-LjMIPnOFyhrM04_3c5Z2c7Mo8=s256-rw" alt="Tiny Train" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_puzzle">PUZZLE</span>
-            <h3 class="mc-title">TINY TRAIN</h3>
-            <span class="mc-role" data-i18n="mobile_role">DESIGN &amp; DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card mobile-dev" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.digblast" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/bXdVzvRp5yeBFhYwgSO-q51E5abHAijidl9hniTn1mCqXLVJOUy2evTQOyIInNHxF23e2yLkF98cNrR-DByaXQ=s256-rw" alt="Dig Blast" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_arcade">ARCADE</span>
-            <h3 class="mc-title">DIG BLAST</h3>
-            <span class="mc-role" data-i18n="mobile_role_dev">DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card mobile-dev" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.mergeandrebuild" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/vAIFAErxCCOCjo0WUec6bbuDDbdlAW6DbeCOXDOs0YA5h0q6CpQn4r6w_L_I7ar5oBmfO_wwn_ZmFTSC7P7kFw=s256-rw" alt="Merge &amp; Rebuild" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_casual">CASUAL</span>
-            <h3 class="mc-title">MERGE &amp; REBUILD</h3>
-            <span class="mc-role" data-i18n="mobile_role_dev">DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card mobile-dev" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.cozyislandfarm" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/fvX19qiYROI5X9Yd9iMtPcY3IPYeGOlTytjc-PyYiIpBY5B-qaXkUObD8pjumKaF6zAO33JnS-zBVq3wvJvJ=s256-rw" alt="Cozy Island Farm" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_sim">SIMULATION</span>
-            <h3 class="mc-title">COZY ISLAND FARM</h3>
-            <span class="mc-role" data-i18n="mobile_role_dev">DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card mobile-dev" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.gameshopkeeper" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/3Y9bqsvoAzBw9jI52ded1WUgBOJBXIGVkY7XIjCUxNpOxmjXUWboCaKaLjwlvsDCQkk49vNV-FRqto8VIDnH=s256-rw" alt="Game Shop Keeper" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_sim">SIMULATION</span>
-            <h3 class="mc-title">GAME SHOP KEEPER</h3>
-            <span class="mc-role" data-i18n="mobile_role_dev">DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-        <a class="mobile-card mobile-dev" href="https://play.google.com/store/apps/details?id=com.triarchinteractive.idlepaludarium" target="_blank" rel="noopener">
-          <img class="mc-icon" src="https://play-lh.googleusercontent.com/6Duq7WdAHaIv3sG6kH0awxievsjWZrs4YHxgos9_xsqjvPJXvvSKGeuyXH9-iWTGm8uZFJETGBXPUwxIHrdQhg=s256-rw" alt="Idle Paludarium" loading="lazy">
-          <div class="mc-info">
-            <span class="mc-genre" data-i18n="genre_idle">IDLE SIMULATION</span>
-            <h3 class="mc-title">IDLE PALUDARIUM</h3>
-            <span class="mc-role" data-i18n="mobile_role_dev">DEVELOPMENT</span>
-          </div>
-          <span class="mc-store">GOOGLE PLAY ↗</span>
-        </a>
-      </div>
-
-      <a class="mobile-more tlink" href="https://play.google.com/store/apps/developer?id=Triarch+Interactive" target="_blank" rel="noopener" data-i18n="mobile_more">All Triarch Interactive games on Google Play ↗</a>
-    </section>
-
-    <section id="personal" class="section reveal">
-      <div class="sec-tag" data-i18n="personal_tag">// 04 — PERSONAL PROJECTS</div>
-      <h2 class="sec-title" data-i18n="personal_title">ARCADE<br>CABINET</h2>
-      <p class="arcade-intro" data-i18n="arcade_intro">
-        Student and personal projects — experiments, jam games, learning by doing.
-        Not polished, not finished, but honest.
-        <a href="https://aliyigityilmaz.itch.io" target="_blank" class="tlink" data-i18n="itch_link">Full library on itch.io ↗</a>
-      </p>
-      <div class="arcade-grid">
-        <button type="button" class="arcade-card arcade-play" id="arcade-play-btn">
-          <div class="ac-screen ac-more-screen">
-            <div class="ac-more-inner">
-              <span class="ac-more-icon">🕹</span>
-              <span class="ac-more-text" data-i18n="play_arcade_cta">PLAY<br>ARCADE GAMES</span>
-            </div>
-          </div>
-          <div class="ac-info">
-            <span class="ac-tag" data-i18n="tag_playable">PLAYABLE</span>
-            <p class="ac-title" data-i18n="play_arcade_title">5 MINI CARTRIDGES</p>
-            <p class="ac-sub">Pong · Snake · Pac-Man · DK · Invaders</p>
-          </div>
-        </button>
-        <a href="https://aliyigityilmaz.itch.io" target="_blank" class="arcade-card" data-game="sylvara">
-          <div class="ac-screen">
-            <img src="assets/games/personal3.png" alt="Sylvara">
-            <div class="ac-placeholder" style="display:none"><span>?</span></div>
-            <div class="ac-overlay">PLAY ↗</div>
-          </div>
-          <div class="ac-info">
-            <span class="ac-tag" data-i18n="tag_proto">PROTOTYPE</span>
-            <p class="ac-title">PROJECT GRADUATION</p>
-            <p class="ac-sub">Sylvara</p>
-          </div>
-          <div class="ac-hover-info">
-            <div class="ac-hover-title">SYLVARA</div>
-            <div class="ac-hover-body" data-i18n="sylvara_info">Turn-based open world RPG. I built every system outside of combat: player controller, inventory, crafting, time system, multiple puzzle mechanics, dialogue system, quest system, and all UI implementation — from scratch.</div>
-          </div>
-        </a>
-        <a href="https://aliyigityilmaz.itch.io" target="_blank" class="arcade-card" data-game="lightyears">
-          <div class="ac-screen">
-            <img src="assets/games/personal1.png" alt="Lightyears">
-            <div class="ac-placeholder" style="display:none"><span>?</span></div>
-            <div class="ac-overlay">PLAY ↗</div>
-          </div>
-          <div class="ac-info">
-            <span class="ac-tag" data-i18n="tag_student">STUDENT</span>
-            <p class="ac-title">PROJECT BULLET HELL</p>
-            <p class="ac-sub">Lightyears</p>
-          </div>
-          <div class="ac-hover-info">
-            <div class="ac-hover-title">LIGHTYEARS</div>
-            <div class="ac-hover-body" data-i18n="lightyears_info">My Erasmus exchange capstone project. A full bullet hell — enemy AI and behaviour trees, multiple player weapons, skill trees, upgrade systems, boss fights with multi-phase patterns. Every system, every design decision, every line of code: mine.</div>
-          </div>
-        </a>
-        <a href="https://aliyigityilmaz.itch.io" target="_blank" class="arcade-card arcade-more">
-          <div class="ac-screen ac-more-screen">
-            <div class="ac-more-inner">
-              <span class="ac-more-icon">▶</span>
-              <span class="ac-more-text" data-i18n="see_all">SEE ALL<br>ON ITCH.IO</span>
-            </div>
-          </div>
-          <div class="ac-info">
-            <span class="ac-tag">ITCH.IO</span>
-            <p class="ac-title" data-i18n="all_projects">ALL PROJECTS</p>
-            <p class="ac-sub">aliyigityilmaz.itch.io</p>
-          </div>
-        </a>
-      </div>
-    </section>
-
-    <section id="skills" class="section reveal">
-      <div class="sec-tag" data-i18n="skills_tag">// 05 — SKILLS</div>
-      <h2 class="sec-title" data-i18n="skills_title">POWER<br>UPS</h2>
-      <div class="skills-board">
-        <div class="skill-panel">
-          <div class="skill-panel-title" data-i18n="skills_dev">DEVELOPMENT</div>
-          <ul class="skill-list">
-            <li><span class="sk-name">Unity</span>        <div class="sk-bar"><div class="sk-fill" style="--w:90%"></div></div><span class="sk-pct">90</span></li>
-            <li><span class="sk-name">C#</span>           <div class="sk-bar"><div class="sk-fill" style="--w:85%"></div></div><span class="sk-pct">85</span></li>
-            <li><span class="sk-name">Game Systems</span> <div class="sk-bar"><div class="sk-fill" style="--w:88%"></div></div><span class="sk-pct">88</span></li>
-            <li><span class="sk-name">Physics &amp; Sim</span><div class="sk-bar"><div class="sk-fill" style="--w:74%"></div></div><span class="sk-pct">74</span></li>
-          </ul>
-        </div>
-        <div class="skill-panel">
-          <div class="skill-panel-title" data-i18n="skills_design">DESIGN</div>
-          <ul class="skill-list">
-            <li><span class="sk-name">Game Design</span>  <div class="sk-bar"><div class="sk-fill" style="--w:85%"></div></div><span class="sk-pct">85</span></li>
-            <li><span class="sk-name">Level Design</span> <div class="sk-bar"><div class="sk-fill" style="--w:78%"></div></div><span class="sk-pct">78</span></li>
-            <li><span class="sk-name">UX / UI</span>      <div class="sk-bar"><div class="sk-fill" style="--w:72%"></div></div><span class="sk-pct">72</span></li>
-            <li><span class="sk-name">Web Design</span>   <div class="sk-bar"><div class="sk-fill" style="--w:68%"></div></div><span class="sk-pct">68</span></li>
-            <li><span class="sk-name">Prototyping</span>  <div class="sk-bar"><div class="sk-fill" style="--w:90%"></div></div><span class="sk-pct">90</span></li>
-          </ul>
-        </div>
-        <div class="skill-panel">
-          <div class="skill-panel-title" data-i18n="skills_tools">TOOLS</div>
-          <ul class="skill-list">
-            <li><span class="sk-name">Git</span>          <div class="sk-bar"><div class="sk-fill" style="--w:80%"></div></div><span class="sk-pct">80</span></li>
-            <li><span class="sk-name">Blender</span>      <div class="sk-bar"><div class="sk-fill" style="--w:62%"></div></div><span class="sk-pct">62</span></li>
-            <li><span class="sk-name">Steamworks</span>   <div class="sk-bar"><div class="sk-fill" style="--w:70%"></div></div><span class="sk-pct">70</span></li>
-            <li><span class="sk-name">Figma</span>        <div class="sk-bar"><div class="sk-fill" style="--w:65%"></div></div><span class="sk-pct">65</span></li>
-            <li><span class="sk-name">Shader / VFX</span><div class="sk-bar"><div class="sk-fill" style="--w:60%"></div></div><span class="sk-pct">60</span></li>
-          </ul>
-        </div>
-      </div>
-      <p class="skills-note" data-i18n="skills_note">// self-assessed — the only honest way.</p>
-    </section>
-
-    <section id="contact" class="section reveal">
-      <div class="sec-tag" data-i18n="contact_tag">// 06 — CONTACT</div>
-      <div class="contact-grid">
-        <div class="contact-left">
-          <h2 class="sec-title" data-i18n="contact_title">CONTINUE?</h2>
-          <div class="countdown">
-            <span class="cd-digit">9</span>
-            <span class="cd-digit">8</span>
-            <span class="cd-digit">7</span>
-            <span class="cd-digit cd-active">6</span>
-          </div>
-          <p class="contact-sub" data-i18n="contact_sub">
-            Open to collaborations, opportunities, and good conversations about games.
-          </p>
-          <a href="mailto:aliyigityilmaz1@gmail.com" class="email-cta">
-            <span class="ec-arrow">→</span>
-            aliyigityilmaz1@gmail.com
-          </a>
-        </div>
-        <div class="contact-right">
-          <div class="leaderboard">
-            <div class="lb-title" data-i18n="lb_title">FIND ME ONLINE</div>
-            <a href="https://github.com/aliyigityilmaz" target="_blank" class="lb-row">
-              <span class="lb-rank">01</span>
-              <span class="lb-name">GitHub</span>
-              <span class="lb-score">@aliyigityilmaz</span>
-              <span class="lb-arrow">↗</span>
-            </a>
-            <a href="https://www.linkedin.com/in/aliyigityilmaz/" target="_blank" class="lb-row">
-              <span class="lb-rank">02</span>
-              <span class="lb-name">LinkedIn</span>
-              <span class="lb-score">Ali Yiğit Yılmaz</span>
-              <span class="lb-arrow">↗</span>
-            </a>
-            <a href="https://www.instagram.com/aliyigityilmz/" target="_blank" class="lb-row">
-              <span class="lb-rank">03</span>
-              <span class="lb-name">Instagram</span>
-              <span class="lb-score">@aliyigityilmz</span>
-              <span class="lb-arrow">↗</span>
-            </a>
-            <a href="https://aliyigityilmaz.itch.io" target="_blank" class="lb-row">
-              <span class="lb-rank">04</span>
-              <span class="lb-name">Itch.io</span>
-              <span class="lb-score">aliyigityilmaz</span>
-              <span class="lb-arrow">↗</span>
-            </a>
-            <a href="https://triarchinteractive.com" target="_blank" class="lb-row">
-              <span class="lb-rank">05</span>
-              <span class="lb-name">Triarch</span>
-              <span class="lb-score" data-i18n="lb_studio">Studio Site</span>
-              <span class="lb-arrow">↗</span>
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <footer>
-      <div class="footer-inner">
-        <span class="foot-left">© 2026 ALI YİĞİT YILMAZ</span>
-        <span class="foot-center" data-i18n="footer_center">GAME OVER? NEVER.</span>
-        <a href="#top" class="foot-top">↑ 1UP</a>
-      </div>
-    </footer>
-
-  </div>
-
-  <div id="arcade-modal" class="arcade-modal-overlay" hidden>
-    <div class="arcade-modal" role="dialog" aria-modal="true" aria-label="Arcade Games">
-      <div class="am-header">
-        <span class="am-title" id="am-title" data-i18n="am_select_title">SELECT CARTRIDGE</span>
-        <button class="am-close" id="am-close" type="button" aria-label="Close">✕</button>
-      </div>
-      <div class="am-screen-wrap">
-        <canvas id="am-canvas" width="480" height="480"></canvas>
-        <div class="am-screen-overlay" id="am-overlay">
-          <div class="am-overlay-text" id="am-overlay-text" data-i18n="arcade_select_hint">SELECT A CARTRIDGE BELOW</div>
-        </div>
-      </div>
-      <div class="am-hud">
-        <span id="am-score">SCORE: 0</span>
-        <span id="am-hint" data-i18n="arcade_default_hint">ARROW KEYS TO MOVE</span>
-      </div>
-      <div class="am-controls">
-        <div class="am-dpad">
-          <button type="button" class="am-dbtn am-dbtn-up" data-key="ArrowUp" aria-label="Up">&#9650;</button>
-          <button type="button" class="am-dbtn am-dbtn-left" data-key="ArrowLeft" aria-label="Left">&#9664;</button>
-          <button type="button" class="am-dbtn am-dbtn-right" data-key="ArrowRight" aria-label="Right">&#9654;</button>
-          <button type="button" class="am-dbtn am-dbtn-down" data-key="ArrowDown" aria-label="Down">&#9660;</button>
-        </div>
-        <button type="button" class="am-action-btn" id="am-action" aria-label="Action">&#9679;</button>
-      </div>
-      <div class="am-carts">
-        <button type="button" class="am-cart" data-game="pong">AYY PONG</button>
-        <button type="button" class="am-cart" data-game="snake">AYY SNAKE</button>
-        <button type="button" class="am-cart" data-game="pacman">AYY-MAN</button>
-        <button type="button" class="am-cart" data-game="climb">AYY CLIMB</button>
-        <button type="button" class="am-cart" data-game="invaders">AYY INVADERS</button>
-      </div>
+<footer id="contact">
+  <div class="node contact">
+    <div class="hd">Output · Contact</div>
+    <div class="cbody">
+      <p>Open to roles, collaborations and good conversations about games.</p>
+      <a class="mail" href="mailto:aliyigityilmaz1@gmail.com">aliyigityilmaz1@gmail.com</a>
+      <ul class="links">
+        <li><a href="https://www.linkedin.com/in/aliyigityilmaz/" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://github.com/aliyigityilmaz" target="_blank" rel="noopener">GitHub</a></li>
+        <li><a href="https://aliyigityilmaz.itch.io" target="_blank" rel="noopener">itch.io</a></li>
+        <li><a href="https://www.instagram.com/aliyigityilmz/" target="_blank" rel="noopener">Instagram</a></li>
+        <li><a href="https://triarchinteractive.com" target="_blank" rel="noopener">Triarch Interactive</a></li>
+      </ul>
     </div>
   </div>
+  <p class="copy">© 2026 Ali Yiğit Yılmaz</p>
+</footer>
 
-  <script src="main.js"></script>
-  <script src="games.js"></script>
+<div id="arcade-modal" class="arcade-modal-overlay" hidden>
+  <div class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="am-title">
+    <div class="am-header">
+      <span class="am-title" id="am-title">Pick a game</span>
+      <button class="am-close" id="am-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="am-screen-wrap">
+      <canvas id="am-canvas" width="480" height="480"></canvas>
+      <div class="am-screen-overlay" id="am-overlay"><div class="am-overlay-text" id="am-overlay-text">SELECT A CARTRIDGE BELOW</div></div>
+    </div>
+    <div class="am-hud"><span id="am-score">SCORE: 0</span><span id="am-hint">ARROW KEYS TO MOVE</span></div>
+    <div class="am-controls">
+      <div class="am-dpad">
+        <button type="button" class="am-dbtn am-dbtn-up" data-key="ArrowUp" aria-label="Up">&#9650;</button>
+        <button type="button" class="am-dbtn am-dbtn-left" data-key="ArrowLeft" aria-label="Left">&#9664;</button>
+        <button type="button" class="am-dbtn am-dbtn-right" data-key="ArrowRight" aria-label="Right">&#9654;</button>
+        <button type="button" class="am-dbtn am-dbtn-down" data-key="ArrowDown" aria-label="Down">&#9660;</button>
+      </div>
+      <button type="button" class="am-action-btn" id="am-action" aria-label="Action">&#9679;</button>
+    </div>
+    <div class="am-carts">
+      <button type="button" class="am-cart" data-game="pong">AYY PONG</button>
+      <button type="button" class="am-cart" data-game="snake">AYY SNAKE</button>
+      <button type="button" class="am-cart" data-game="pacman">AYY-MAN</button>
+      <button type="button" class="am-cart" data-game="climb">AYY CLIMB</button>
+      <button type="button" class="am-cart" data-game="invaders">AYY INVADERS</button>
+    </div>
+  </div>
+</div>
+
+<script src="main.js"></script>
+<script src="games.js"></script>
 </body>
 </html>
