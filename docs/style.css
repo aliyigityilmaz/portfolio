@@ -303,3 +303,24 @@ footer { padding: clamp(60px, 9vw, 100px) var(--gutter) 40px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ── About ── */
+.about { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: start; }
+.about .bd { padding: 6px 22px 22px; }
+.bio p { color: #c6ccda; font-size: 16.5px; margin: 14px 0 0; max-width: 64ch; }
+.bio a { color: var(--tx); text-decoration-color: var(--vi); text-underline-offset: 3px; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 22px 0 0; }
+.facts div { background: var(--n2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.facts dt { font: 11px var(--mono); color: var(--tx-2); text-transform: uppercase; letter-spacing: .06em; }
+.facts dd { margin: 4px 0 0; font-weight: 700; font-size: 18px; }
+.facts small { display: block; color: var(--tx-2); font-weight: 500; font-size: 12.5px; }
+.edu > .hd::before { background: var(--mi); box-shadow: 0 0 10px var(--mi); }
+.schools { list-style: none; margin: 0; padding: 8px 18px 14px; }
+.schools li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; position: relative; }
+.schools li + li { border-top: 1px dashed var(--line); }
+.schools img { width: 48px; height: 48px; border-radius: 12px; background: #fff; padding: 5px; object-fit: contain; flex: none; }
+.schools b { display: block; font-size: 16px; }
+.schools span { display: block; font: 12.5px var(--mono); color: var(--tx-2); margin-top: 2px; }
+.schools em { display: inline-block; font-style: normal; font: 12px var(--mono); color: var(--mi); margin-top: 6px; padding: 2px 8px; border: 1px solid #5ee6b544; border-radius: 6px; }
+@media (max-width: 980px) { .about { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .facts { grid-template-columns: repeat(2, 1fr); } .about .bd { padding: 4px 16px 18px; } }
