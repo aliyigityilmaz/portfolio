@@ -114,11 +114,16 @@
         <img src="assets/games/personal1.webp" width="315" height="250" alt="Lightyears title art" loading="lazy">
         <div class="b"><b>Lightyears</b>A full bullet hell: enemy AI and behaviour trees, weapons, skill trees, upgrades and multi-phase boss fights. All mine.</div>
       </a>
-      <button class="node sp arcade" data-reveal type="button" id="arcade-play-btn">
-        <div class="hd">Playable here</div>
-        <span class="cab" aria-hidden="true"><span>▶</span></span>
-        <div class="b"><b>Pocket arcade</b>Five tiny games I wrote for this site. Play them right in the browser.</div>
-      </button>
+      <a class="node sp" data-reveal href="arcade/">
+        <div class="hd">Playable here · 9 games</div>
+        <img src="assets/games/arcade.webp" width="315" height="250" alt="Four arcade games: a maze chase, an invader shooter, a vector space-rock shooter and a girder climber" loading="lazy">
+        <div class="b"><b>Pocket arcade</b>Nine arcade games in the classic genres, written from scratch in canvas: own art, chiptune sound, high scores, touch controls.</div>
+      </a>
+      <a class="node sp" data-reveal href="isle/">
+        <div class="hd">Playable here · 3D</div>
+        <img src="assets/games/tinyisle.webp" width="315" height="250" alt="A low-poly explorer standing next to a glowing sun shard on a floating island" loading="lazy">
+        <div class="b"><b>Tiny Isle</b>A small open-world 3D platformer in raw WebGL2: procedural island, shadow maps, water shader, slimes and 12 shards to find.</div>
+      </a>
     </div>
   </div></section>
 
@@ -159,37 +164,6 @@
   <p class="copy">© 2026 Ali Yiğit Yılmaz</p>
 </footer>
 
-<div id="arcade-modal" class="arcade-modal-overlay" hidden>
-  <div class="arcade-modal" role="dialog" aria-modal="true" aria-labelledby="am-title">
-    <div class="am-header">
-      <span class="am-title" id="am-title">Pick a game</span>
-      <button class="am-close" id="am-close" type="button" aria-label="Close">✕</button>
-    </div>
-    <div class="am-screen-wrap">
-      <canvas id="am-canvas" width="480" height="480"></canvas>
-      <div class="am-screen-overlay" id="am-overlay"><div class="am-overlay-text" id="am-overlay-text">SELECT A CARTRIDGE BELOW</div></div>
-    </div>
-    <div class="am-hud"><span id="am-score">SCORE: 0</span><span id="am-hint">ARROW KEYS TO MOVE</span></div>
-    <div class="am-controls">
-      <div class="am-dpad">
-        <button type="button" class="am-dbtn am-dbtn-up" data-key="ArrowUp" aria-label="Up">&#9650;</button>
-        <button type="button" class="am-dbtn am-dbtn-left" data-key="ArrowLeft" aria-label="Left">&#9664;</button>
-        <button type="button" class="am-dbtn am-dbtn-right" data-key="ArrowRight" aria-label="Right">&#9654;</button>
-        <button type="button" class="am-dbtn am-dbtn-down" data-key="ArrowDown" aria-label="Down">&#9660;</button>
-      </div>
-      <button type="button" class="am-action-btn" id="am-action" aria-label="Action">&#9679;</button>
-    </div>
-    <div class="am-carts">
-      <button type="button" class="am-cart" data-game="pong">AYY PONG</button>
-      <button type="button" class="am-cart" data-game="snake">AYY SNAKE</button>
-      <button type="button" class="am-cart" data-game="pacman">AYY-MAN</button>
-      <button type="button" class="am-cart" data-game="climb">AYY CLIMB</button>
-      <button type="button" class="am-cart" data-game="invaders">AYY INVADERS</button>
-    </div>
-  </div>
-</div>
-
 <script src="main.js"></script>
-<script src="games.js"></script>
 </body>
 </html>

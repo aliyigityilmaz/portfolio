@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Tiny Isle · a 3D island in the browser</title>
+<meta name="description" content="A small open-world 3D platformer written from scratch in WebGL2: no engine, no models, every tree generated in code.">
+<meta name="theme-color" content="#7cc4f0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%237cc4f0'/%3E%3Cpath d='M4 22 Q16 8 28 22Z' fill='%235cb85c'/%3E%3Crect x='0' y='22' width='32' height='10' fill='%232d7fc4'/%3E%3Ccircle cx='23' cy='9' r='3' fill='%23ffe27a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Onest:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="isle.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="stats">
+    <span class="hearts" id="hearts" aria-label="Hearts"></span>
+    <span class="chip shard"><i></i><b id="shards">0</b>/12</span>
+    <span class="chip coin"><i></i><b id="coins">0</b></span>
+  </div>
+  <div class="compass" id="compass" aria-hidden="true"><span class="arrow" id="arrow">&#9650;</span><span id="dist">0 m</span></div>
+  <div class="tr">
+    <button type="button" id="snd" aria-pressed="false" title="Sound">&#9835;</button>
+    <a href="../arcade/" title="Back to the arcade">Arcade</a>
+  </div>
+</div>
+<div class="toast" id="toast" aria-live="polite"></div>
+<div class="bubble" id="bubble" hidden></div>
+
+<div class="touch" id="touch" hidden>
+  <div class="stick" id="stick"><span id="nub"></span></div>
+  <button type="button" class="jump" id="jumpbtn" aria-label="Jump">JUMP</button>
+</div>
+
+<section class="panel intro" id="intro">
+  <h1>Tiny Isle</h1>
+  <p class="lead">The sun shattered into <b>12 shards</b> and they fell all over the island. Follow the golden beams, hop across platforms, stomp a few slimes, and bring them home.</p>
+  <div class="keys" id="keys">
+    <span><kbd>WASD</kbd> / <kbd>&larr;&uarr;&rarr;&darr;</kbd> move</span>
+    <span><kbd>Space</kbd> jump · twice for a double jump</span>
+    <span><kbd>Drag</kbd> or <kbd>Q</kbd><kbd>E</kbd> camera · <kbd>Wheel</kbd> zoom</span>
+  </div>
+  <div class="keys touchkeys">
+    <span>Left thumb: move · Right thumb: look · Button: jump</span>
+  </div>
+  <button type="button" class="go" id="start">Play</button>
+  <p class="small">Written from scratch in WebGL2: no engine, no 3D models, no textures. The whole island is generated in code. <a href="../">by Ali Yiğit Yılmaz</a></p>
+</section>
+
+<section class="panel win" id="win" hidden>
+  <h2>The sun is whole again!</h2>
+  <p id="winstats"></p>
+  <button type="button" class="go" id="again">Keep exploring</button>
+</section>
+
+<section class="panel" id="nogl" hidden>
+  <h2>WebGL2 isn't available</h2>
+  <p>Your browser or device can't run this one. Try a recent Chrome, Edge, Firefox or Safari.</p>
+  <a class="go" href="../arcade/">Back to the arcade</a>
+</section>
+
+<script src="isle.js"></script>
+</body>
+</html>
