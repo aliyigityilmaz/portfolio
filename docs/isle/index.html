@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Tiny Isle · a 3D island in the browser</title>
-<meta name="description" content="A small open-world 3D platformer written from scratch in WebGL2: no engine, no models, every tree generated in code.">
+<meta name="description" content="A small open-world 3D platformer: soft models sculpted in Blender, drawn by a hand-written WebGL2 renderer with wind-swept grass and painterly light.">
 <meta name="theme-color" content="#7cc4f0">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%237cc4f0'/%3E%3Cpath d='M4 22 Q16 8 28 22Z' fill='%235cb85c'/%3E%3Crect x='0' y='22' width='32' height='10' fill='%232d7fc4'/%3E%3Ccircle cx='23' cy='9' r='3' fill='%23ffe27a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,6 +14,7 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div class="vig" aria-hidden="true"></div>
 
 <div class="hud" id="hud" hidden>
   <div class="stats">
@@ -37,7 +38,7 @@
 
 <section class="panel intro" id="intro">
   <h1>Tiny Isle</h1>
-  <p class="lead">The sun shattered into <b>12 shards</b> and they fell all over the island. Follow the golden beams, hop across platforms, stomp a few slimes, and bring them home.</p>
+  <p class="lead">You're a software student on a field trip gone strange: the sun shattered into <b>12 shards</b> and they fell all over the island. Follow the golden beams, hop across platforms, stomp a few slimes, and bring them home.</p>
   <div class="keys" id="keys">
     <span><kbd>WASD</kbd> / <kbd>&larr;&uarr;&rarr;&darr;</kbd> move</span>
     <span><kbd>Space</kbd> jump · twice for a double jump</span>
@@ -47,7 +48,7 @@
     <span>Left thumb: move · Right thumb: look · Button: jump</span>
   </div>
   <button type="button" class="go" id="start">Play</button>
-  <p class="small">Written from scratch in WebGL2: no engine, no 3D models, no textures. The whole island is generated in code. <a href="../">by Ali Yiğit Yılmaz</a></p>
+  <p class="small">Every model is sculpted by a Blender Python script and drawn by a hand-written WebGL2 renderer: no engine, no textures. <a href="../">by Ali Yiğit Yılmaz</a></p>
 </section>
 
 <section class="panel win" id="win" hidden>
