@@ -1252,8 +1252,8 @@
     if (Math.hypot(wx, wz) > 0.5) { const ty = Math.atan2(wx, wz); let d = ty - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, 12 * dt); }
     P.walk += Math.hypot(P.vx, P.vz) * dt * 1.55;
     if (jumpQ) {
-      if (P.ground || P.coyote > 0) { P.vy = 9.2; P.ground = false; P.jumps = 1; P.coyote = 0; SFX.jump(); P.squash = -0.2; burst(P.x, P.y + 0.1, P.z, '#ffffff', 5, 1.5, 0.08); }
-      else if (P.jumps < 2) { P.vy = 8.4; P.jumps = 2; P.spin = 1; SFX.jump2(); burst(P.x, P.y + 0.4, P.z, '#ffe27a', 8, 2, 0.08); }
+      if (P.ground || P.coyote > 0) { P.vy = 10.8; P.ground = false; P.jumps = 1; P.coyote = 0; SFX.jump(); P.squash = -0.2; burst(P.x, P.y + 0.1, P.z, '#ffffff', 5, 1.5, 0.08); }
+      else if (P.jumps < 2) { P.vy = 10; P.jumps = 2; P.spin = 1; SFX.jump2(); burst(P.x, P.y + 0.4, P.z, '#ffe27a', 8, 2, 0.08); }
     }
     jumpQ = false;
     P.vy -= ((keys.j || P.launched) && P.vy > 0 ? 19 : 30) * dt;
@@ -1340,12 +1340,13 @@
       e.anim.play(e.bite > 0 ? 'Bite_Front' : e.fly ? 'Flying' : e.spd > 0.1 ? 'Walk' : 'Idle', !(e.bite > 0), 0.12);
       e.anim.speed = e.spd > 2 ? 1.6 : 1; e.anim.update(dt);
       /* touching: from above it's a stomp, otherwise it bites */
-      if (!started || dist > 1.0 + PR || P.y > e.y + ch.top + 0.25 || P.y + 1.5 < e.y) continue;
-      if (P.vy < -1 && P.y > e.y + ch.top * 0.45) {
+      /* generous stomp zone, tight bite zone */
+      if (!started || dist > 1.15 + PR || P.y > e.y + ch.top + 0.6 || P.y + 1.4 < e.y) continue;
+      if (P.vy < 1.5 && P.y > e.y + ch.top * 0.3) {
         e.dead = 9; e.anim.play('Death', false, 0.05); P.vy = keys.j ? 12 : 9.5; P.jumps = 1; SFX.stomp();
         burst(e.x, e.y + ch.top * 0.6, e.z, { crab: '#ff8a5c', enemy: '#7cd66a', skull: '#e9e4d8', bee: '#ffd34a' }[e.kind], 16, 4, 0.12);
         for (let k = 0; k < 3; k++) coins.push({ x: e.x + Math.cos(k * 2.1) * 1.2, y: Math.max(groundH(e.x, e.z), 0) + 1, z: e.z + Math.sin(k * 2.1) * 1.2, got: false, ox: 0, oy: 0, oz: 0 });
-      } else if (P.inv <= 0) { e.bite = 0.5; hurt(e.x, e.z); }
+      } else if (P.inv <= 0 && dist < 0.45 + PR && P.y < e.y + ch.top * 0.75) { e.bite = 0.5; hurt(e.x, e.z); }
     }
   }
   /* crates slide one push at a time; they stay on the plateau and out of the cage and each other */
