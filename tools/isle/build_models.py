@@ -502,10 +502,12 @@ for k in range(3):
 # EXPORT: compact binary + a .blend for hand-editing
 # ════════════════════════════════════════════════════════════
 def to_game(v): return (v.x, v.z, -v.y)  # Blender Z-up/-Y-front -> game Y-up/+Z-front
-out = bytearray(b'ISLE'); out += struct.pack('<I', len(MODELS))
+# nature props now come from the Stylized Nature MegaKit (build_nature.py); keep only what the game still draws
+GAME = [m for m in MODELS if not m[0].startswith(('tree_', 'pine_', 'bush_', 'rock_', 'flower_', 'mushroom'))]
+out = bytearray(b'ISLE'); out += struct.pack('<I', len(GAME))
 def pad4():
     while len(out) % 4: out.append(0)
-for name, p, piv in MODELS:
+for name, p, piv in GAME:
     pts = [to_game(v - piv) for v in p.V]
     mn = [min(q[i] for q in pts) for i in range(3)]; mx = [max(q[i] for q in pts) for i in range(3)]
     sc = [max(mx[i] - mn[i], 1e-6) / 65535.0 for i in range(3)]
