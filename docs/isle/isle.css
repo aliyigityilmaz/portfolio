@@ -61,3 +61,44 @@ kbd { display: inline-block; font: 700 12px Onest, sans-serif; padding: 3px 7px;
   .chip { font-size: 16px; padding: 4px 10px 4px 6px; }
   .tr a, .tr button { padding: 7px 10px; font-size: 14px; }
 }
+
+/* ── Cozy UI skin (doboui): nine-sliced wood and cream pieces ── */
+body, canvas { cursor: url(ui/cursor.png) 3 2, auto; }
+canvas:active { cursor: url(ui/cursor_down.png) 3 2, auto; }
+a, button { cursor: url(ui/cursor.png) 3 2, pointer; }
+.hearts { display: inline-flex; gap: 3px; filter: drop-shadow(0 3px 0 #0002); }
+.hearts span { width: 30px; height: 28px; background: url(ui/heart.webp) center / contain no-repeat; font-size: 0; }
+.hearts span.off { background-image: url(ui/heart_off.webp); opacity: .55; }
+.chip { background: none; box-shadow: none; border: solid transparent; border-width: 12px 18px 15px; border-image: url(ui/pill_white.webp) 62 80 70 fill / 12px 18px 15px; padding: 0 2px; color: #7a4a35; }
+.tr a, .tr button { background: none; box-shadow: none; border: solid transparent; border-width: 12px 16px 15px; border-image: url(ui/pill_white.webp) 62 80 70 fill / 12px 16px 15px; padding: 0; color: #7a4a35; border-radius: 0; }
+.tr button { border-image-source: url(ui/btn_white.webp); border-image-slice: 70 66 80 fill; border-width: 12px 13px 15px; border-image-width: 12px 13px 15px; min-width: 40px; }
+.compass { background: none; border: solid transparent; border-width: 11px 18px 14px; border-image: url(ui/pill_wood.webp) 62 80 70 fill / 11px 18px 14px; padding: 0 4px; color: #fffbe8; text-shadow: 0 2px 0 #9a5a3e; }
+.compass .arrow { color: #fff3b0; }
+.bubble { background: none; box-shadow: none; border-radius: 0; border: solid transparent; border-width: 44px 22px 26px; border-image: url(ui/card.webp) 96 60 66 fill / 44px 22px 26px; padding: 2px 6px 0; filter: drop-shadow(0 10px 18px #0004); color: #5a3a2c; }
+.bubble b { margin: -38px 0 14px; color: #fffbe8; text-shadow: 0 2px 0 #9a5a3e; font-size: 19px; }
+.toast { text-shadow: 0 4px 0 #9a5a3e, 0 8px 24px #0006; }
+.jump { background: url(ui/btn_wood.webp) center / 100% 100% no-repeat; box-shadow: none; color: #fffbe8; text-shadow: 0 2px 0 #9a5a3e; filter: drop-shadow(0 8px 10px #0004); }
+.jump.on { transform: translateY(4px) scale(.96); box-shadow: none; }
+.stick { background: #fffbe844; border-color: #c9805e; }
+.stick span { background: url(ui/btn_white.webp) center / 100% 100% no-repeat; box-shadow: none; }
+.panel { background: none; box-shadow: none; border-radius: 0; border: solid transparent; border-width: 64px 34px 40px; border-image: url(ui/card.webp) 96 60 66 fill / 64px 34px 40px; padding: 0 8px 4px; filter: drop-shadow(0 22px 40px #0005); }
+.panel h1 { margin-top: -6px; color: #ffb21e; text-shadow: 0 5px 0 #b8632f, 0 10px 20px #0002; }
+.panel h2 { color: #3fae6a; text-shadow: 0 4px 0 #9a5a3e; }
+.lead, #winstats { color: #5a3a2c; }
+.keys { color: #8a6450; }
+kbd { border-color: #e2c3a8; color: #7a4a35; background: #fffbe8; }
+.go { background: none; box-shadow: none; border-radius: 0; border: solid transparent; border-width: 18px 30px 22px; border-image: url(ui/pill_wood.webp) 62 80 70 fill / 18px 30px 22px; padding: 0 18px; color: #fffbe8; text-shadow: 0 3px 0 #9a5a3e; filter: drop-shadow(0 8px 14px #9a5a3e55); }
+.go:active { box-shadow: none; transform: translateY(3px); }
+.small { color: #9a7a68; }
+.small a { color: #c0623c; }
+@media (max-height: 480px) { .panel { border-width: 40px 24px 26px; border-image-width: 40px 24px 26px; } }
+@media (max-width: 600px) { .hearts span { width: 25px; height: 23px; } .bubble { font-size: 14px; } }
+@media (max-width: 600px) {
+  .stats { gap: 5px; }
+  .hearts span { width: 22px; height: 20px; }
+  .chip { border-width: 9px 11px 11px; border-image-width: 9px 11px 11px; font-size: 15px; gap: 4px; }
+  .chip i { width: 14px; height: 14px; }
+  .tr { gap: 5px; }
+  .tr a, .tr button { border-width: 9px 11px 11px; border-image-width: 9px 11px 11px; font-size: 13px; }
+  .tr button { min-width: 32px; }
+}

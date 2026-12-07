@@ -82,11 +82,44 @@
     }
     return out;
   }
-  let MD, GAME, TEXIMG;
+  /* skinned characters: interleaved pos3 nor3 rgba joints4 weights4, plus baked skinning matrices per frame */
+  function parseSkinned(buf) {
+    const dv = new DataView(buf), td = new TextDecoder(), out = {}, pad = () => { o = (o + 3) & ~3; };
+    let o = 4; const count = dv.getUint32(o, true); o += 4;
+    for (let k = 0; k < count; k++) {
+      const len = dv.getUint8(o); o += 1; const name = td.decode(new Uint8Array(buf, o, len)); o += len; pad();
+      const nv = dv.getUint32(o, true), ni = dv.getUint32(o + 4, true), nj = dv.getUint32(o + 8, true), na = dv.getUint32(o + 12, true); o += 16;
+      const P = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;
+      const Nn = new Int8Array(buf, o, nv * 4); o += nv * 4;
+      const C = new Uint8Array(buf, o, nv * 4); o += nv * 4;
+      const J = new Uint8Array(buf, o, nv * 4); o += nv * 4;
+      const W = new Uint8Array(buf, o, nv * 4); o += nv * 4;
+      const isz = dv.getUint8(o); o += 4;
+      const idx = isz === 2 ? new Uint16Array(buf.slice(o, o + ni * 2)) : new Uint32Array(buf.slice(o, o + ni * 4)); o += ni * isz; pad();
+      const anims = {};
+      for (let a = 0; a < na; a++) {
+        const l2 = dv.getUint8(o); o += 1; const an = td.decode(new Uint8Array(buf, o, l2)); o += l2; pad();
+        const nf = dv.getUint32(o, true), T = dv.getFloat32(o + 4, true); o += 8;
+        const raw = new Int16Array(buf.slice(o, o + nf * nj * 24)), data = new Float32Array(raw.length);
+        for (let i = 0; i < raw.length; i++) data[i] = raw[i] / 4096;
+        anims[an] = { nf, T, data }; o += nf * nj * 24; pad();
+      }
+      const v = new Float32Array(nv * 18); let top = 0;
+      for (let i = 0; i < nv; i++) {
+        const q = i * 18;
+        for (let a = 0; a < 3; a++) { v[q + a] = P[i * 3 + a]; v[q + 3 + a] = Nn[i * 4 + a] / 127; }
+        for (let a = 0; a < 4; a++) { v[q + 6 + a] = C[i * 4 + a] / 255; v[q + 10 + a] = J[i * 4 + a]; v[q + 14 + a] = W[i * 4 + a] / 255; }
+        v[q + 9] = 0; top = Math.max(top, P[i * 3 + 1]);
+      }
+      out[name] = { v, idx, nj, anims, top };
+    }
+    return out;
+  }
+  let MD, GAME, TEXIMG, CHR;
   try {
     const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.arrayBuffer(); });
-    const [a, b, img] = await Promise.all([get('isle.bin'), get('nature.bin'), new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = 'nature.webp'; })]);
-    GAME = parseModels(a); MD = Object.assign({}, GAME, parseModels(b)); TEXIMG = img;
+    const [a, b, c, d, img] = await Promise.all([get('isle.bin'), get('nature.bin'), get('level.bin'), get('chars.bin'), new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = 'nature.webp'; })]);
+    GAME = Object.assign(parseModels(a), parseModels(c)); MD = Object.assign({}, GAME, parseModels(b)); CHR = parseSkinned(d); TEXIMG = img;
   } catch (e) { startBtn.textContent = 'Could not load the island'; console.error(e); return; }
 
   /* mesh builder: interleaved pos3 nor3 rgba uv2 layer (alpha = wind sway, layer -1 = untextured) */
@@ -124,8 +157,41 @@
     return { vao, n: idx.length, type: n > 65535 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
   }
   const uploadMB = b => upload(b.v, b.i);
+  function uploadSkin(ch) {
+    const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, ch.v, gl.STATIC_DRAW);
+    [[0, 3, 0], [1, 3, 12], [2, 4, 24], [3, 4, 40], [4, 4, 56]].forEach(([l, c, o]) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 72, o); });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ch.idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, n: ch.idx.length, type: ch.idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  }
+  /* animation player: samples baked clips and cross-fades between them */
+  function pose(ch, clip, t, loop, out) {
+    const a = ch.anims[clip], f = (loop ? ((t / a.T) % 1 + 1) % 1 : Math.min(t / a.T, 1)) * (a.nf - 1);
+    const i0 = Math.floor(f), i1 = Math.min(i0 + 1, a.nf - 1), w = f - i0, n = ch.nj * 12, d = a.data, o0 = i0 * n, o1 = i1 * n;
+    for (let k = 0; k < n; k++) out[k] = d[o0 + k] + (d[o1 + k] - d[o0 + k]) * w;
+  }
+  class Anim {
+    constructor(ch, clip) { this.ch = ch; this.mesh = ch.mesh; this.clip = clip; this.t = Math.random() * 3; this.loop = true; this.speed = 1; this.pc = null; this.fade = 0; this.fadeT = 0;
+      this.out = new Float32Array(ch.nj * 12); this.tmp = new Float32Array(ch.nj * 12); }
+    play(clip, loop = true, fade = 0.15) {
+      if (clip === this.clip) return;
+      this.pc = this.clip; this.pt = this.t; this.pl = this.loop; this.clip = clip; this.t = 0; this.loop = loop; this.fade = this.fadeT = fade;
+    }
+    update(dt) { this.t += dt * this.speed; this.pt += dt * this.speed; this.fadeT = Math.max(0, this.fadeT - dt); }
+    get done() { return !this.loop && this.t >= this.ch.anims[this.clip].T; }
+    bones() {
+      pose(this.ch, this.clip, this.t, this.loop, this.out);
+      if (this.fadeT > 0 && this.pc) {
+        pose(this.ch, this.pc, this.pt, this.pl, this.tmp); const w = this.fadeT / this.fade, o = this.out, p = this.tmp;
+        for (let k = 0; k < o.length; k++) o[k] += (p[k] - o[k]) * w;
+      }
+      return this.out;
+    }
+  }
   const uploadMD = md => upload(md.v, md.idx);
   const M = {}; for (const k in GAME) M[k] = uploadMD(GAME[k]);
+  for (const k in CHR) CHR[k].mesh = uploadSkin(CHR[k]);
   /* the kit's painted textures, one layer each */
   const texArr = gl.createTexture();
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArr);
@@ -174,20 +240,30 @@
   /* soft-toon lighting: a wide, gentle terminator, cool blue shade, warm sun and a sunny rim.
      Leaves are alpha-cut texture cards that glow when the sun is behind them. INST draws the nature kit instanced. */
   const XFORM = `
-    layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aCol; layout(location=3) in vec2 aUV; layout(location=4) in float aLayer;
+    layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aCol;
+    #ifdef SKIN
+    layout(location=3) in vec4 aJ; layout(location=4) in vec4 aW; uniform vec3 uB[128];
+    mat4 bone(float j) { int i = int(j + 0.5) * 4; return mat4(vec4(uB[i], 0.0), vec4(uB[i + 1], 0.0), vec4(uB[i + 2], 0.0), vec4(uB[i + 3], 1.0)); }
+    #else
+    layout(location=3) in vec2 aUV; layout(location=4) in float aLayer;
+    #endif
     #ifdef INST
     layout(location=5) in vec4 aI0; layout(location=6) in vec4 aI1;
     uniform float uKitFar; uniform vec3 uEye;
     #endif
     uniform mat4 uM;
-    vec3 tint; float sc;
+    vec3 tint; float sc; vec2 gUV; float gLayer;
     vec4 place(out vec3 nrm) {
-    #ifdef INST
+    #ifdef SKIN
+      mat4 k = bone(aJ.x) * aW.x + bone(aJ.y) * aW.y + bone(aJ.z) * aW.z + bone(aJ.w) * aW.w;
+      nrm = mat3(uM) * mat3(k) * aNor; tint = vec3(1.0); sc = 0.0; gUV = vec2(0.0); gLayer = -1.0;
+      return uM * (k * vec4(aPos, 1.0));
+    #elif defined(INST)
       float c = cos(aI0.w), s = sin(aI0.w), fade = 1.0 - smoothstep(uKitFar * 0.72, uKitFar, distance(aI0.xz, uEye.xz)); vec3 p = aPos * aI1.x * fade;
-      nrm = vec3(c * aNor.x + s * aNor.z, aNor.y, -s * aNor.x + c * aNor.z); tint = aI1.yzw; sc = aI1.x;
+      nrm = vec3(c * aNor.x + s * aNor.z, aNor.y, -s * aNor.x + c * aNor.z); tint = aI1.yzw; sc = aI1.x; gUV = aUV; gLayer = aLayer;
       return vec4(c * p.x + s * p.z + aI0.x, p.y + aI0.y, -s * p.x + c * p.z + aI0.z, 1.0);
     #else
-      nrm = mat3(uM) * aNor; tint = vec3(1.0); sc = 1.0;
+      nrm = mat3(uM) * aNor; tint = vec3(1.0); sc = 1.0; gUV = aUV; gLayer = aLayer;
       return uM * vec4(aPos, 1.0);
     #endif
     }`;
@@ -201,13 +277,13 @@
         float ph = uTime * 1.6 + w.x * 0.33 + w.z * 0.27, gust = 0.75 + 0.5 * sin(uTime * 0.45 + w.x * 0.03 - w.z * 0.02);
         w.xyz += vec3(sin(ph), 0.35 * sin(ph * 1.3 + 1.7), cos(ph * 0.8 + w.y * 0.6)) * 0.07 * s * gust;
       }
-      vN = normalize(n); vC = aCol; vW = w.xyz; vTint = tint; vUV = aUV; vLayer = aLayer;
+      vN = normalize(n); vC = aCol; vW = w.xyz; vTint = tint; vUV = gUV; vLayer = gLayer;
       vL = uLVP * vec4(w.xyz + vN * 0.05, 1.0);
       gl_Position = uVP * w;
     }`;
   const LIT_FS = COMMON_FS + `
     in vec3 vN, vW, vTint; in vec4 vC, vL; in vec2 vUV; flat in float vLayer;
-    uniform sampler2DArray uTex; uniform vec3 uSunCol, uCam, uTint, uFocus; uniform float uEmit, uDetail;
+    uniform sampler2DArray uTex; uniform vec3 uSunCol, uCam, uTint, uFocus; uniform float uEmit, uDetail, uOcc;
     out vec4 o;
     void main() {
       vec3 col = vC.rgb * uTint * (vC.a > 0.01 || vLayer < 0.0 ? vTint : vec3(1.0));
@@ -215,16 +291,18 @@
       if (vLayer >= 0.0) {
         vec4 t = texture(uTex, vec3(vUV, vLayer));
         if (t.a < 0.42) discard;
-        /* screen-door away foliage right in front of the lens or between the camera and the student */
+        col *= t.rgb * 1.22; leaf = vC.a > 0.01;
+      }
+      if (uOcc > 0.5) {
+        /* anything between the camera and the student turns see-through (an ordered screen-door) */
         vec3 tp = uFocus - uCam; float tt = clamp(dot(vW - uCam, tp) / max(dot(tp, tp), 0.01), 0.0, 1.0), dc = distance(vW, uCam);
         float hide = smoothstep(2.2, 1.0, dc);
-        if (tt < 0.9) { float r = vC.a > 0.01 ? 1.3 + 2.6 * (1.0 - tt) : 0.7 + 1.1 * (1.0 - tt); hide = max(hide, smoothstep(r, r * 0.6, distance(vW, uCam + tp * tt)) * 0.9); }
+        if (tt < 0.92) { float r = leaf ? 1.4 + 2.6 * (1.0 - tt) : 0.9 + 1.4 * (1.0 - tt); hide = max(hide, smoothstep(r, r * 0.55, distance(vW, uCam + tp * tt)) * (leaf ? 0.88 : 0.62)); }
         if (hide > 0.0) {
           ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
           const float B[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
           if ((B[q.x + q.y * 4] + 0.5) / 16.0 < hide) discard;
         }
-        col *= t.rgb * 1.22; leaf = vC.a > 0.01;
       }
       vec3 n = normalize(vN); if (!gl_FrontFacing && !leaf) n = -n;
       if (uDetail > 0.0) { float d = vn(vW.xz * 0.7) * 0.55 + vn(vW.xz * 2.9) * 0.3 + vn(vW.xz * 9.0) * 0.15; col *= mix(1.0 - uDetail, 1.0 + uDetail, d); }
@@ -242,12 +320,13 @@
   const LIT = program(LIT_VS, LIT_FS), LIT_I = program(LIT_VS, LIT_FS, '#define INST\n');
   const DEPTH_VS = XFORM + `
     uniform mat4 uLVP; out vec2 vUV; flat out float vLayer;
-    void main() { vec3 n; vUV = aUV; vLayer = aLayer; gl_Position = uLVP * place(n); }`;
+    void main() { vec3 n; vec4 w = place(n); vUV = gUV; vLayer = gLayer; gl_Position = uLVP * w; }`;
   const DEPTH_FS = `
     uniform sampler2DArray uTex; in vec2 vUV; flat in float vLayer; out vec4 o;
     void main() { if (vLayer >= 0.0 && texture(uTex, vec3(vUV, vLayer)).a < 0.42) discard; o = vec4(1.0); }`;
   const DEPTH = program(DEPTH_VS, DEPTH_FS), DEPTH_I = program(DEPTH_VS, DEPTH_FS, '#define INST\n');
-  [LIT, LIT_I, DEPTH, DEPTH_I].forEach(pr => { gl.useProgram(pr.p); gl.uniform1i(pr.u.uTex, 2); if (pr.u.uShadow) gl.uniform1i(pr.u.uShadow, 0); if (pr.u.uKitFar) gl.uniform1f(pr.u.uKitFar, 1e5); });
+  const LIT_S = program(LIT_VS, LIT_FS, '#define SKIN\n'), DEPTH_S = program(DEPTH_VS, DEPTH_FS, '#define SKIN\n');
+  [LIT, LIT_I, DEPTH, DEPTH_I, LIT_S, DEPTH_S].forEach(pr => { gl.useProgram(pr.p); gl.uniform1i(pr.u.uTex, 2); if (pr.u.uShadow) gl.uniform1i(pr.u.uShadow, 0); if (pr.u.uKitFar) gl.uniform1f(pr.u.uKitFar, 1e5); });
   /* painted sky: gradient, sun glow, drifting clouds, hazy far-off mountains */
   const SKYP = program(`
     out vec2 vP; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0; vP = p; gl_Position = vec4(p, 0.9999, 1.0); }`, `
@@ -480,24 +559,38 @@
   /* ── the island's shape ────────────────────────────── */
   const HALF = 100, N = 200, CELL = 2 * HALF / N;
   const gauss = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (s * s));
-  const SPAWN = [2, 0, 48], TEMPLE = [-32, 9, 18], PEAKC = [24, -22], ISLET = [82, 36];
+  const SPAWN = [2, 0, 48], TEMPLE = [-32, 6.2, 18], PEAKC = [22, -24], ISLET = [82, 36];
   /* biomes: a golden autumn grove in the east, a deep green wood in the north-west */
   const AUT = [42, 8], FOREST = [-36, -22];
   const aut = (x, z) => smooth(25, 13, Math.hypot(x - AUT[0], z - AUT[1]) + (vnoise(x * 0.09, z * 0.09) - 0.5) * 12);
   const forest = (x, z) => smooth(32, 15, Math.hypot(x - FOREST[0], z - FOREST[1]) + (vnoise(x * 0.08 + 5, z * 0.08) - 0.5) * 14);
+  /* the speedway: a smooth, gently rising road along the south-east coast (Sonic would approve) */
+  const SPEED = [[8, 45], [24, 46], [38, 40], [46, 28], [46, 14]], SPEEDL = [];
+  { let acc = 0; for (let i = 0; i < SPEED.length - 1; i++) { const l = Math.hypot(SPEED[i + 1][0] - SPEED[i][0], SPEED[i + 1][1] - SPEED[i][1]); SPEEDL.push([acc, l]); acc += l; } SPEEDL.total = acc; }
+  function speedQ(x, z) {
+    let best = 1e9, u = 0;
+    for (let i = 0; i < SPEED.length - 1; i++) {
+      const [a, b] = [SPEED[i], SPEED[i + 1]], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
+      const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+      if (d < best) { best = d; u = (SPEEDL[i][0] + SPEEDL[i][1] * t) / SPEEDL.total; }
+    }
+    return [best, u];
+  }
+  const speedAt = u => { let d = u * SPEEDL.total; for (let i = 0; i < SPEEDL.length; i++) { if (d <= SPEEDL[i][1] || i === SPEEDL.length - 1) { const t = clamp(d / SPEEDL[i][1], 0, 1), a = SPEED[i], b = SPEED[i + 1]; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), Math.atan2(b[0] - a[0], b[1] - a[1])]; } d -= SPEEDL[i][1]; } };
   function shape(x, z) {
     const r = Math.hypot(x * 1.04, z * 0.96);
-    const coast = 64 + (fbm(x * 0.022 + 11, z * 0.022 + 3) - 0.5) * 28;
+    const coast = 64 + (fbm(x * 0.022 + 11, z * 0.022 + 3) - 0.5) * 26;
     const land = (coast - r) / 16;
-    let h = land > 0 ? 1.1 + Math.min(land, 1.7) * 2.4 : Math.max(land * 9, -7);
+    let h = land > 0 ? 1.1 + Math.min(land, 1.5) * 1.6 : Math.max(land * 9, -7);
     const inland = smooth(0, 1.3, land);
-    h += (fbm(x * 0.045, z * 0.045) - 0.38) * 11 * inland;
-    h += 27 * gauss(x, z, PEAKC[0], PEAKC[1], 17) * inland + 7 * gauss(x, z, 36, -6, 9) * inland + 5 * gauss(x, z, -44, -12, 13) * inland;
-    const pw = smooth(15, 9.5, Math.hypot(x - TEMPLE[0], z - TEMPLE[2])); h = lerp(h, TEMPLE[1], pw);
-    const sw = smooth(13, 5, Math.hypot(x - SPAWN[0], z - SPAWN[2])); h = lerp(h, 2.3, sw);
-    h = Math.max(h, -7 + 10.8 * gauss(x, z, ISLET[0], ISLET[1], 8.5));
-    if (h > 2.5) h += (Math.round(h / 2.4) * 2.4 - h) * 0.12;
-    return h;
+    h += (fbm(x * 0.04, z * 0.04) - 0.4) * 3.2 * inland;
+    h += 15 * gauss(x, z, PEAKC[0], PEAKC[1], 16) * inland + 4 * gauss(x, z, -44, -12, 13) * inland;
+    /* Mario-ish tiers: broad, nearly flat shelves with short steep steps between them */
+    if (h > 3) { const st = 1.6, q = (h - 3) / st, f = q - Math.floor(q); h = 3 + ((Math.floor(q) + smooth(0.72, 1.0, f)) * st) * 0.8 + (h - 3) * 0.2; }
+    const pw = smooth(16, 10, Math.hypot(x - TEMPLE[0], z - TEMPLE[2])); h = lerp(h, TEMPLE[1] - 0.3, pw);
+    const sw = smooth(14, 6, Math.hypot(x - SPAWN[0], z - SPAWN[2])); h = lerp(h, 2.3, sw);
+    const [sd, su] = speedQ(x, z), road = smooth(7, 3.6, sd); if (road > 0) h = lerp(h, 2.4 + su * 1.6, road);
+    return Math.max(h, -7 + 10.8 * gauss(x, z, ISLET[0], ISLET[1], 8.5));
   }
   const HV = new Float32Array((N + 1) * (N + 1));
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) HV[j * (N + 1) + i] = shape(-HALF + i * CELL, -HALF + j * CELL);
@@ -547,10 +640,12 @@
   const PATHS = [
     [[SPAWN[0], SPAWN[2] - 4], [TEMPLE[0] + 6, TEMPLE[2] + 6]],
     [[SPAWN[0] + 3, SPAWN[2] - 6], [PEAKC[0] - 6, PEAKC[1] + 14]],
-    [[SPAWN[0] + 6, SPAWN[2]], [shoreP[0], shoreP[1]]],
+    [[47.5, 25], [shoreP[0], shoreP[1]]],
     [[SPAWN[0] - 4, SPAWN[2] - 2], [LH[0] + 6, LH[2] + 2]]
   ];
-  function pathAmt(x, z) {
+  const roadAmt = (x, z) => smooth(4.6, 3.6, speedQ(x, z)[0]);
+  function pathAmt(x, z) { return Math.max(pathAmt0(x, z), roadAmt(x, z)); }
+  function pathAmt0(x, z) {
     let best = 9;
     for (const [a, b] of PATHS) {
       const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1);
@@ -563,7 +658,7 @@
   /* ── terrain: smooth-shaded, painterly vertex colours ── */
   const C = {
     g1: hex('#9fd255'), g2: hex('#6cb043'), g3: hex('#3f8a3a'), dry: hex('#c9c860'), gold: hex('#d9b04e'), amber: hex('#c98a3e'), moss: hex('#4f8a36'), high: hex('#7aa65d'),
-    sand: hex('#f0dba2'), wet: hex('#cdb985'), rock: hex('#a29b8e'), rock2: hex('#878b98'), snow: hex('#f4f7ff'), dirt: hex('#c8b287')
+    sand: hex('#f0dba2'), road: hex('#f1dfb0'), edge: hex('#d9a777'), wet: hex('#cdb985'), rock: hex('#a29b8e'), rock2: hex('#878b98'), snow: hex('#f4f7ff'), dirt: hex('#c8b287')
   };
   function groundCol(x, z, h, ny) {
     if (h < 0.15) return mix3(C.wet, hex('#a89870'), clamp(-h / 5, 0, 1));
@@ -574,6 +669,7 @@
     c = mix3(c, C.moss, forest(x, z) * 0.6);
     c = mix3(c, C.high, smooth(11, 21, h));
     c = mix3(c, C.dirt, pathAmt(x, z) * 0.75 * smooth(1.4, 2.0, h));
+    { const sd = speedQ(x, z)[0]; if (sd < 4.6) c = mix3(c, sd < 2.6 ? C.road : C.edge, smooth(4.6, 3.8, sd) * (sd < 2.6 ? 1 : 0.8)); }
     c = mix3(c, C.sand, smooth(1.95, 1.4, h));
     c = mix3(c, h > 13 ? C.rock2 : C.rock, smooth(0.8, 0.64, ny));
     return mix3(c, C.snow, smooth(24.5, 28, h) * smooth(0.55, 0.75, ny));
@@ -597,16 +693,33 @@
   const place = (name, x, y, z, s = 1, a = 0, tint = null, sway = 1) =>
     propChunks[clamp(Math.floor((x + HALF) / PCS), 0, PC - 1) + clamp(Math.floor((z + HALF) / PCS), 0, PC - 1) * PC].add(MD[name], chain(T4(x, y, z), RY(a), S4(s)), tint, sway);
 
-  /* temple: a ring of pillars on the plateau */
-  place('temple_base', TEMPLE[0], TEMPLE[1] + 0.3, TEMPLE[2]);
-  platforms.push({ x: TEMPLE[0], y: TEMPLE[1] + 0.9, z: TEMPLE[2], hx: 1.45, hz: 1.45, th: 0.6, fixed: true });
-  platforms.push({ x: TEMPLE[0], y: TEMPLE[1] + 0.3, z: TEMPLE[2], hx: 5.2, hz: 5.2, th: 0.9, fixed: true });
-  for (let k = 0; k < 10; k++) {
-    const a = k / 10 * Math.PI * 2, px = TEMPLE[0] + Math.cos(a) * 6, pz = TEMPLE[2] + Math.sin(a) * 6, tall = k % 3 !== 2, h = tall ? 4.4 : 1.6;
-    place(tall ? 'pillar_tall' : 'pillar_broken', px, TEMPLE[1] + 0.3, pz, 1, a + k);
-    colliders.push({ x: px, z: pz, r: 0.6, top: TEMPLE[1] + 0.3 + h + (tall ? 0.35 : 0) });
-    if (tall) platforms.push({ x: px, y: TEMPLE[1] + 0.65 + h, z: pz, hx: 0.7, hz: 0.7, th: 0.4, fixed: true });
+  /* temple: a stepped plateau with a ring of pillars. Its shard sits in a cage that opens
+     only while all three pressure plates are held down at once: two by crates, one by you. */
+  const TX = TEMPLE[0], TZ = TEMPLE[2], TY = TEMPLE[1] + 0.3, TBASE = T4(TX, TY, TZ);
+  platforms.push({ x: TX, y: TEMPLE[1] + 0.9, z: TZ, hx: 1.45, hz: 1.45, th: 0.6, fixed: true });
+  platforms.push({ x: TX, y: TY, z: TZ, hx: 6.5, hz: 6.5, th: 0.4, fixed: true, step: 0.5 });
+  platforms.push({ x: TX, y: TY - 0.4, z: TZ, hx: 7.5, hz: 7.5, th: 0.5, fixed: true, step: 0.5 });
+  for (let k = 0; k < 8; k++) {
+    const a = (k + 0.5) / 8 * Math.PI * 2, px = TX + Math.cos(a) * 6, pz = TZ + Math.sin(a) * 6, tall = k % 4 !== 3;
+    place(tall ? 'pillar_tall' : 'pillar_broken', px, TY, pz, 1, (k % 4) * Math.PI / 2);
+    colliders.push({ x: px, z: pz, r: 0.62, top: TY + (tall ? 3.95 : 1.35) });
+    if (tall) platforms.push({ x: px, y: TY + 4.38, z: pz, hx: 0.73, hz: 0.73, th: 0.45, fixed: true });
   }
+  const GH = 2.6, gates = [[0, 1.95, 0], [0, -1.95, 0], [1.95, 0, 1], [-1.95, 0, 1]].map(([dx, dz, side]) => {
+    const g = { x: TX + dx, y: TY + GH, z: TZ + dz, hx: side ? 0.45 : 1.8, hz: side ? 1.8 : 0.45, th: GH, fixed: true, gate: true, mname: 'gate', sc: [1.8, GH, 1.8], rot: side ? Math.PI / 2 : 0, oy: -GH, by: TY + GH };
+    platforms.push(g); return g;
+  });
+  const plates = [[-3.2, -3.2], [3.2, -3.2], [0, 3.3]].map(([dx, dz]) => ({ x: TX + dx, z: TZ + dz, on: false }));
+  const crates = [[-1.6, 3.2], [3.2, 0.4]].map(([dx, dz]) => {
+    const c = { x: TX + dx, y: TY + 1.12, z: TZ + dz, hx: 0.56, hz: 0.56, th: 1.12, fixed: true, push: true, mname: 'crate', oy: -0.56, x0: TX + dx, z0: TZ + dz };
+    platforms.push(c); return c;
+  });
+  let solved = false, gateT = 0;
+  const TSIGN = [TX + 2.6, 0, TZ + 9.6]; TSIGN[1] = groundH(TSIGN[0], TSIGN[2]);
+  place('sign', TSIGN[0], TSIGN[1] - 0.05, TSIGN[2]); colliders.push({ x: TSIGN[0], z: TSIGN[2], r: 0.4, top: TSIGN[1] + 1.7 }); keep(TSIGN[0], TSIGN[2], 1.2);
+  const flags = [];
+  const addFlag = (x, z, a = 0) => { const y = groundH(x, z); flags.push({ x, y, z, a, on: false }); keep(x, z, 1.4); };
+  addFlag(TX - 2.6, TZ + 9.6);
 
   /* lighthouse on the western shore, door facing inland */
   place('lighthouse', LH[0], LH[1], LH[2], 1, Math.atan2(-LH[0], -LH[2]));
@@ -616,14 +729,25 @@
     const a = 3.55 + Math.PI - 0.7 + k * 0.95, r = 3.6;
     platforms.push({ x: LH[0] + Math.cos(a) * r, y: LH[1] + 1.6 + k * 1.6, z: LH[2] + Math.sin(a) * r, hx: 0.9, hz: 0.9, th: 0.5, kind: 'stone' });
   }
+  addFlag(LH[0] + 7.5, LH[2] + 4);
 
-  /* sky island, reached by a staircase of floating platforms (some move) */
-  for (let k = 0; k < 7; k++) {
-    const t = (k + 1) / 8, x = lerp(SKYBASE[0], SKY[0], t) + Math.sin(k * 1.9) * 3.5, z = lerp(SKYBASE[2], SKY[2], t);
-    platforms.push({ x, y: SKYBASE[1] + 1.5 + k * 2.05, z, hx: 1.3, hz: 1.3, th: 0.7, kind: 'grass',
-      move: k % 3 === 1 ? { ax: 2.6, az: 0, ay: 0, sp: 0.9 + k * 0.05 } : k % 3 === 2 ? { ax: 0, az: 0, ay: 1.1, sp: 1.2 } : null });
+  /* sky island: a staircase of floating platforms (some move), with saws sweeping two of the gaps */
+  const saws = [];
+  {
+    let prev = null;
+    for (let k = 0; k < 7; k++) {
+      const t = (k + 1) / 8, x = lerp(SKYBASE[0], SKY[0], t) + Math.sin(k * 1.9) * 3.5, z = lerp(SKYBASE[2], SKY[2], t), y = SKYBASE[1] + 1.5 + k * 2.05;
+      platforms.push({ x, y, z, hx: 1.3, hz: 1.3, th: 0.65, kind: 'kk', mname: k % 2 ? 'platform_4x4x1_green' : 'platform_4x4x1_blue', sc: [1.3, 1.3, 1.3], oy: -0.65, rot: 0,
+        move: k % 3 === 1 ? { ax: 2.6, az: 0, ay: 0, sp: 0.9 + k * 0.05 } : k % 3 === 2 ? { ax: 0, az: 0, ay: 1.1, sp: 1.2 } : null });
+      if (prev && (k === 3 || k === 6)) {
+        const a = Math.atan2(x - prev[0], z - prev[2]), bx = (x + prev[0]) / 2, by = (y + prev[1]) / 2 + 1.4, bz = (z + prev[2]) / 2;
+        saws.push({ bx, by, bz, x: bx, y: by, z: bz, a, ax: Math.cos(a) * 2.6, az: -Math.sin(a) * 2.6, sp: 1.2 + k * 0.08 });
+      }
+      prev = [x, y, z];
+    }
   }
   platforms.push({ x: SKY[0], y: SKY[1], z: SKY[2], hx: 5, hz: 5, th: 1.2, kind: 'island' });
+  addFlag(SKYBASE[0] + 2.6, SKYBASE[2] + 3);
 
   /* stepping stones out to the islet */
   {
@@ -634,16 +758,81 @@
     }
   }
 
+  /* the speedway: arrow pads fling you down a river of coins to a spring, and the spring into a chain
+     of floating platforms and hoops (each hoop hands back your double jump) that climbs to the peak */
+  const DASHROT = Math.PI;   /* the pad's arrow points down -Z */
+  const pads = [0.03, 0.28, 0.53, 0.775].map(u => { const [x, z, a] = speedAt(u), y = groundH(x, z); place('dashpad', x, y - 0.86, z, 1.8, a + DASHROT); return { x, y, z, a }; });
+  { const [x, z, a] = speedAt(0), sx = x - Math.cos(a) * 3.6, sz = z + Math.sin(a) * 3.6; place('arrow_sign', sx, groundH(sx, sz) - 0.05, sz, 1.9, a); colliders.push({ x: sx, z: sz, r: 0.3, top: groundH(sx, sz) + 1.9 }); }
+  const SPR = (() => { const [x, z, a] = speedAt(0.975); return { x, z, a, y: groundH(x, z) }; })();
+  const spring = { x: SPR.x, y: SPR.y + 0.6, z: SPR.z, hx: 0.85, hz: 0.85, th: 0.6, fixed: true, spring: true, step: 0.8, boing: 0 };
+  platforms.push(spring); keep(SPR.x, SPR.z, 2);
+  const hoops = [], skyChain = [];
+  {
+    const dx = PEAKC[0] - SPR.x, dz = PEAKC[1] - SPR.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
+    SPR.ux = ux; SPR.uz = uz; SPR.dir = Math.atan2(ux, uz);
+    hoops.push({ x: SPR.x + ux * 3.2, y: spring.y + 5.4, z: SPR.z + uz * 3.2, a: SPR.dir, t: 0 });
+    let prev = null;
+    for (let k = 0; k < 7; k++) {
+      const d = 6.2 + k * 4.8, last = k === 6, side = k === 0 || last ? 0 : (k % 2 ? 1.3 : -1.3), x = SPR.x + ux * d + uz * side, z = SPR.z + uz * d - ux * side;
+      const y = Math.max(spring.y + 3.8 + k * 1.3, groundH(x, z) + 2.6), sc = last ? 1.8 : 1.2;
+      const p = { x, y, z, hx: sc, hz: sc, th: sc * 0.5, kind: 'kk', mname: last ? 'platform_4x4x1_green' : 'platform_4x4x1_yellow', sc: [sc, sc, sc], oy: -sc * 0.5, rot: 0, fixed: last,
+        move: k === 2 ? { ax: uz * 1.8, az: -ux * 1.8, ay: 0, sp: 1.1 } : k === 4 ? { ax: 0, az: 0, ay: 0.9, sp: 1.3 } : null };
+      platforms.push(p); skyChain.push(p); keep(x, z, 4.5); keep((x + SPR.x + ux * (d - 2.4)) / 2, (z + SPR.z + uz * (d - 2.4)) / 2, 3.5);
+      if (prev && k % 2 === 0) hoops.push({ x: (x + prev[0]) / 2, y: Math.max(y, prev[1]) + 1.1, z: (z + prev[2]) / 2, a: Math.atan2(x - prev[0], z - prev[2]), t: 0 });
+      prev = [x, y, z];
+    }
+  }
+  { const [x, z, a] = speedAt(0.9); addFlag(x + Math.cos(a) * 4, z - Math.sin(a) * 4, a); }
+
+  /* warp pipes: stand on one for a moment to pop out of the other */
+  const pipes = [[-4, 32], [FOREST[0] + 6, FOREST[1] + 4]].map(([x, z]) => {
+    const h = groundH(x, z), p = { x, y: h + 1.9, z, hx: 0.96, hz: 0.96, th: 1.95, fixed: true, pipe: true, mname: 'pipe', sc: [1.6, 1.6, 1.6], oy: -1.07 };
+    platforms.push(p); keep(x, z, 2.6); return p;
+  });
+  pipes[0].to = pipes[1]; pipes[1].to = pipes[0];
+
+  /* floating ? blocks and bricks: bonk them from below */
+  const blocks = [];
+  function blockRow(cx, cz, pat, lift) {
+    const h = groundH(cx, cz), out = [];
+    [...pat].forEach((ch, i) => {
+      const x = cx + (i - (pat.length - 1) / 2) * 1.02;
+      const b = { x, y: h + lift + 1.02, z: cz, hx: 0.51, hz: 0.51, th: 1.02, fixed: true, block: ch, left: ch === 'q' ? 3 : 1, mname: ch === 'b' ? 'bricks' : 'qblock', oy: -0.51, bump: 0 };
+      platforms.push(b); blocks.push(b); out.push(b);
+    });
+    keep(cx, cz, pat.length * 0.6 + 1.2); return out;
+  }
+  blockRow(0, 37, 'bqbhb', 2.6); const upper = blockRow(3.5, 37, 'bqb', 6.3);
+  blockRow(FOREST[0] + 2, FOREST[1] + 9, 'qbq', 2.6); blockRow(36, 2, 'bqhb', 2.6);
+
+  /* a spike-trap gauntlet on the lighthouse road */
+  const spikes = [];
+  {
+    const [a, b] = PATHS[3], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+    [0.5, 0.56, 0.62, 0.68].forEach((t, row) => {
+      const wob = Math.sin(t * 14 + a[0]) * 0.9, cx = a[0] + dx * t - wob * dz / L, cz = a[1] + dz * t + wob * dx / L;
+      for (let j = -2; j <= 2; j++) { const x = cx - dz / L * j * 1.4, z = cz + dx / L * j * 1.4; spikes.push({ x, z, y: groundH(x, z), ph: row * 0.65, up: 0 }); keep(x, z, 0.8); }
+    });
+  }
+  const pickups = [];
+  const addHeart = (x, z, y = groundH(x, z) + 1) => pickups.push({ x, y, z, got: 0 });
+  {
+    const [a, b] = PATHS[3], t = 0.75; addHeart(lerp(a[0], b[0], t), lerp(a[1], b[1], t));
+    addHeart(TX - 4.5, TZ + 10.5); addHeart(SKY[0] + 2.2, SKY[2] - 2.4, SKY[1] + 1);
+  }
+
   /* sun shards */
   const shards = [];
   const peak = (() => { let best = [PEAKC[0], 0, PEAKC[1]]; for (let z = PEAKC[1] - 10; z < PEAKC[1] + 10; z += 0.5) for (let x = PEAKC[0] - 10; x < PEAKC[0] + 10; x += 0.5) { const h = groundH(x, z); if (h > best[1]) best = [x, h, z]; } return best; })();
-  const addShard = (x, y, z) => { shards.push({ x, y, z, got: false }); keep(x, z, 2.5); };
+  const addShard = (x, y, z) => { const s = { x, y, z, got: false }; shards.push(s); keep(x, z, 2.5); return s; };
   addShard(peak[0], peak[1] + 1.3, peak[2]);
-  addShard(TEMPLE[0], TEMPLE[1] + 2.3, TEMPLE[2]);
+  const templeShard = addShard(TX, TEMPLE[1] + 2.3, TZ); templeShard.locked = true;
   addShard(LH[0] + Math.cos(0.4) * 1.45, LH[1] + lhH + 1.4, LH[2] + Math.sin(0.4) * 1.45);
   addShard(SKY[0], SKY[1] + 1.4, SKY[2]);
   addShard(ISLET[0], groundH(ISLET[0], ISLET[1]) + 1.3, ISLET[1]);
-  [[-52, 14], [46, 22], [8, 6], [-16, 30], [50, -34], [-36, -44], [30, 48]].forEach(([x, z]) => {
+  { const c = skyChain[skyChain.length - 1]; addShard(c.x, c.y + 1.3, c.z); }
+  addShard(upper[1].x, upper[1].y + 1.3, upper[1].z);
+  [[-52, 14], [8, 6], [-16, 30], [50, -34], [-36, -44]].forEach(([x, z]) => {
     for (let k = 0; k < 40 && groundH(x, z) < 1.8; k++) { x *= 0.96; z *= 0.96; }
     addShard(x, groundH(x, z) + 1.3, z);
   });
@@ -671,17 +860,17 @@
   for (let k = 0; k < 3; k++) {
     const a = 0.9 + k * 2.1, x = TEMPLE[0] + Math.cos(a) * 12.5, z = TEMPLE[2] + Math.sin(a) * 12.5, h = groundH(x, z);
     if (h < 2) continue;
-    kit('TwistedTree_1', x, h - 0.15, z, 0.55, Math.atan2(Math.cos(a), -Math.sin(a)) + 0.5, [1.05, 3.1, 1.6]);
-    colliders.push({ x, z, r: 0.9, top: h + 8 }); keep(x, z, 3); TREES.push([x, h, z]);
+    kit('TwistedTree_1', x, h - 0.15, z, 0.6, Math.atan2(Math.cos(a), -Math.sin(a)) + 0.5, [1.05, 3.1, 1.6]);
+    colliders.push({ x, z, r: 1.0, top: h + 9 }); keep(x, z, 3.4); TREES.push([x, h, z]);
   }
   {
-    const TMAX = COARSE ? 170 : 260;
+    const TMAX = COARSE ? 130 : 200;
     for (let k = 0; k < 6000 && TREES.length < TMAX; k++) {
       const x = R(-76, 76), z = R(-76, 76), h = groundH(x, z);
       if (h < 2 || h > 24 || slopeY(x, z) < 0.84 || pathAmt(x, z) > 0.03) continue;
       const fo = forest(x, z), au = aut(x, z), dense = fbm(x * 0.05 + 40, z * 0.05);
       if (rng() > Math.max(fo * 0.9, au * 0.75, dense > 0.52 ? 0.4 : 0.04, h > 11 ? 0.3 : 0)) continue;
-      const s = R(0.8, 1.15);
+      const s = R(1.15, 1.6);
       let name, gap = 1.7;
       if (h > 16) name = rng() < 0.45 ? 'DeadTree_1' : 'Pine_5';
       else if (h > 10.5) name = pick(PINES);
@@ -690,7 +879,7 @@
       else name = pick(GREEN);
       if (!clear(x, z, gap * s)) continue;
       kit(name, x, h - 0.12, z, s, rng() * 6.283, name.startsWith('Dead') ? null : leafTint());
-      colliders.push({ x, z, r: 0.32 * s, top: h + 6.5 * s }); keep(x, z, gap * s); TREES.push([x, h, z]);
+      colliders.push({ x, z, r: 0.42 * s, top: h + 6.5 * s }); keep(x, z, gap * s); TREES.push([x, h, z]);
     }
   }
   /* shelf fungus on some forest trunks, mushrooms and ferns around their feet */
@@ -828,6 +1017,7 @@
   const GRASS_FAR = COARSE ? 34 : 48;
 
   /* ── moving things ─────────────────────────────────── */
+  platforms.forEach(p => { if (p.mname) p.mesh = M[p.mname]; });
   platforms.forEach(p => {
     if (p.fixed) return;
     if (p.kind === 'island') {
@@ -838,8 +1028,8 @@
       }
       b.add(MD.Bush_Common_Flowers, chain(T4(-2.8, -0.12, 2.2), S4(0.9))); b.add(MD.Rock_Medium_2, chain(T4(-3.2, -0.25, -1.8), S4(0.4)));
       p.mesh = uploadMB(b);
-    } else p.mesh = M[p.kind === 'grass' ? 'plat_grass' : p.kind === 'pillar' ? 'plat_pillar' : 'plat_stone'];
-    p.bx = p.x; p.by = p.y; p.bz = p.z; p.dx = p.dy = p.dz = 0; p.rot = rng() * 6.28;
+    } else if (!p.mesh) p.mesh = M[p.kind === 'pillar' ? 'plat_pillar' : 'plat_stone'];
+    p.bx = p.x; p.by = p.y; p.bz = p.z; p.dx = p.dy = p.dz = 0; if (p.rot === undefined) p.rot = rng() * 6.28;
   });
   if (platforms.find(p => p.kind === 'island')) colliders.push({ x: SKY[0] + 2.6, z: SKY[2] - 1.8, r: 0.3, top: SKY[1] + 5, bottom: SKY[1] - 0.5 });
   const BEAMB = new MB();
@@ -863,23 +1053,38 @@
   const coins = [];
   const trail = ([a, b], step = 2.6) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = step; s < d - step / 2; s += step) { const x = lerp(a[0], b[0], s / d), z = lerp(a[1], b[1], s / d), h = groundH(x, z); if (h > 0.4) coins.push({ x, y: h + 1, z }); } };
   trail(PATHS[0]); trail(PATHS[1], 3.2); trail(PATHS[2], 3); trail(PATHS[3], 3.4);
+  for (let u = 0.05; u < 0.95; u += 0.034) { const [x, z] = speedAt(u); coins.push({ x, y: groundH(x, z) + 1, z }); }
   shards.forEach(s => { for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, x = s.x + Math.cos(a) * 3, z = s.z + Math.sin(a) * 3; const h = Math.max(groundH(x, z), s.y - 1.3); if (h > 0.4) coins.push({ x, y: h + 0.9, z }); } });
   platforms.forEach(p => { if (!p.fixed && p.kind !== 'island') coins.push({ x: p.x, y: p.y + 1.1, z: p.z, plat: p }); });
   coins.forEach(c => { c.got = false; c.ox = c.plat ? c.x - c.plat.x : 0; c.oy = c.plat ? c.y - c.plat.y : 0; c.oz = c.plat ? c.z - c.plat.z : 0; });
 
-  const slimes = [];
-  const addSlime = (x, z) => { const h = groundH(x, z); if (h > 1.2) slimes.push({ x, z, y: h, hx: x, hz: z, vy: 0, t: R(0.2, 1.5), dir: rng() * 6.28, sq: 0, kind: slimes.length % 3, dead: 0, ground: true }); };
-  shards.slice(5).forEach(s => { addSlime(s.x + 3.5, s.z + 1); addSlime(s.x - 2.5, s.z - 3); });
-  for (let k = 0; k < 10; k++) { const a = rng() * 6.28, r = R(15, 55); addSlime(Math.cos(a) * r, Math.sin(a) * r); }
+  /* critters from the platformer pack: crabs on the beaches, horned blobs in the grass, skulls by the
+     temple and the peak, bees buzzing around the flowers. Stomp them; touching them from the side hurts. */
+  const enemies = [];
+  function addEnemy(kind, x, z) {
+    const h = groundH(x, z), fly = kind === 'bee' ? 1.5 : 0;
+    if (kind === 'crab' ? h < 0.5 || h > 2.4 : h < 1.8) return false;
+    enemies.push({ kind, x, z, y: h + fly, hx: x, hz: z, fly, dir: rng() * 6.28, yaw: rng() * 6.28, t: R(0.5, 2), spd: 0, dead: 0, bite: 0, anim: new Anim(CHR[kind], fly ? 'Flying' : 'Idle') });
+    return true;
+  }
+  for (let k = 0, n = 0; k < 80 && n < 7; k++) { const a = rng() * 6.28, r = R(52, 68); if (addEnemy('crab', Math.cos(a) * r, Math.sin(a) * r)) n++; }
+  for (let k = 0, n = 0; k < 120 && n < 9; k++) {
+    const a = rng() * 6.28, r = R(14, 52), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.hypot(x - SPAWN[0], z - SPAWN[2]) > 14 && Math.hypot(x - TX, z - TZ) > 11 && pathAmt(x, z) < 0.3 && addEnemy('enemy', x, z)) n++;
+  }
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; addEnemy('skull', TX + Math.cos(a) * 11.5, TZ + Math.sin(a) * 11.5); }
+  addEnemy('skull', peak[0] + 4, peak[2] - 3); addEnemy('skull', peak[0] - 5, peak[2] + 2);
+  [[SKYBASE[0] + 5, SKYBASE[2] + 4], [SPAWN[0] - 12, SPAWN[2] - 5], [AUT[0] - 4, AUT[1] - 6], [-30, 36], [10, 12]].forEach(([x, z]) => addEnemy('bee', x, z));
 
   const P = { x: SPAWN[0], y: groundH(SPAWN[0], SPAWN[2]), z: SPAWN[2], vx: 0, vy: 0, vz: 0, yaw: Math.PI, ground: true, jumps: 0, on: null,
-    hearts: 3, inv: 0, safe: [SPAWN[0], 3, SPAWN[2]], walk: 0, spin: 0, squash: 0, hurtT: 0, run: 0, air: 0 };
+    hearts: 3, inv: 0, safe: [SPAWN[0], 3, SPAWN[2]], walk: 0, spin: 0, squash: 0, hurtT: 0, run: 0, air: 0,
+    coyote: 0, boost: 0, bdir: 0, push: 0, pipeT: 0, pipeLock: null, hurtA: 0, landT: 0, idleT: 0, launched: false, check: null };
   let nShards = 0, nCoins = 0, started = false, won = false, startTime = 0, time = 0;
   const cam = { yaw: 0, pitch: 0.36, dist: 8.5, x: 0, y: 30, z: 90 };
   const parts = [];
 
   /* ── audio ─────────────────────────────────────────── */
-  let ac = null, master = null, muted = localStorage.getItem('isle-mute') === '1', musicT = null, step = 0;
+  let ac = null, master = null, muted = localStorage.getItem('isle-mute') === '1', music = null, musicG = null;
   function tone(f, d, type = 'triangle', vol = 0.08, slide = 0, delay = 0) {
     if (!ac || muted) return;
     const t = ac.currentTime + delay, o = ac.createOscillator(), v = ac.createGain();
@@ -892,25 +1097,27 @@
     coin: () => { tone(1318, 0.08, 'square', 0.035); tone(1760, 0.2, 'square', 0.035, 0, 0.07); },
     shard: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.09, 0, i * 0.08)),
     stomp: () => { tone(200, 0.15, 'square', 0.07, 0.5); tone(600, 0.1, 'triangle', 0.06, 1.5, 0.05); },
-    hurt: () => tone(300, 0.35, 'sawtooth', 0.05, 0.4), splash: () => tone(200, 0.4, 'sine', 0.08, 0.3), land: () => tone(120, 0.06, 'sine', 0.06)
+    hurt: () => tone(300, 0.35, 'sawtooth', 0.05, 0.4), splash: () => tone(200, 0.4, 'sine', 0.08, 0.3), land: () => tone(120, 0.06, 'sine', 0.06),
+    brick: () => { tone(160, 0.14, 'square', 0.06, 0.5); tone(90, 0.22, 'sawtooth', 0.04, 0.6, 0.03); },
+    spring: () => tone(200, 0.4, 'triangle', 0.08, 3.4),
+    pipe: () => [0, 1, 2].forEach(i => tone(520 - i * 130, 0.12, 'square', 0.045, 0.7, i * 0.09)),
+    boost: () => { tone(260, 0.3, 'sawtooth', 0.035, 3); tone(520, 0.22, 'square', 0.02, 2, 0.06); }
   };
-  /* a gentle pentatonic loop */
-  const MEL = [0, 2, 4, 7, 4, 2, 9, 7, 0, 4, 7, 9, 12, 9, 7, 4, 2, 4, 7, 4, 9, 7, 4, 2, 0, 2, 4, 2, -3, 0, 2, -1];
-  const BASS = [0, 0, -5, -5, -3, -3, -7, -7];
-  function music() {
+  /* the Cozy UI sound set (Case Portman Audio), decoded on first use */
+  const SND = {}, SNDN = ['confirm', 'currency', 'success', 'unlock', 'menu_open', 'menu_close', 'dialogue_blip', 'failure', 'clicked_in', 'clicked_out', 'pause', 'unpause', 'highlight', 'purchase', 'lock', 'complete', 'victory'];
+  function sfx(n, vol = 0.5, fallback = null) {
     if (!ac || muted) return;
-    const n = MEL[step % 32];
-    if (step % 2 === 0 || rng() < 0.4) tone(523.25 * Math.pow(2, n / 12), 0.32, 'triangle', 0.02);
-    if (step % 4 === 0) tone(130.8 * Math.pow(2, BASS[(step >> 2) % 8] / 12), 0.9, 'sine', 0.04);
-    step++;
+    if (!SND[n]) { if (fallback) fallback(); return; }
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = SND[n]; g.gain.value = vol; s.connect(g).connect(master); s.start();
   }
+  const duck = (to, ms) => { if (!musicG) return; musicG.gain.setTargetAtTime(to, ac.currentTime, 0.2); if (ms) setTimeout(() => musicG.gain.setTargetAtTime(0.36, ac.currentTime, 0.8), ms); };
   /* ambience: a breathing wind made of filtered noise, and birds somewhere in the trees */
   function ambience() {
     const len = ac.sampleRate * 3, nb = ac.createBuffer(1, len, ac.sampleRate), d = nb.getChannelData(0);
     let b = 0; for (let i = 0; i < len; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = b * 6; }
     const src = ac.createBufferSource(); src.buffer = nb; src.loop = true;
     const bp = ac.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 520; bp.Q.value = 0.4;
-    const g = ac.createGain(); g.gain.value = 0.07;
+    const g = ac.createGain(); g.gain.value = 0.045;
     const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 0.05; lfo.connect(lg).connect(g.gain);
     const lfo2 = ac.createOscillator(), lg2 = ac.createGain(); lfo2.frequency.value = 0.045; lg2.gain.value = 260; lfo2.connect(lg2).connect(bp.frequency);
     src.connect(bp).connect(g).connect(master); src.start(); lfo.start(); lfo2.start();
@@ -931,14 +1138,23 @@
     setTimeout(bird, 1500);
   }
   function audioOn() {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } master = ac.createGain(); master.connect(ac.destination); ambience(); }
+    if (!ac) {
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+      master = ac.createGain(); master.connect(ac.destination); ambience();
+      SNDN.forEach(n => fetch('audio/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { SND[n] = buf; }).catch(() => {}));
+      /* "Light Ambient 1" by AlkaKrab, looping under everything */
+      music = new Audio('audio/music.mp3'); music.loop = true; music.preload = 'auto';
+      musicG = ac.createGain(); musicG.gain.value = 0.36;
+      try { ac.createMediaElementSource(music).connect(musicG).connect(master); } catch (e) { music.volume = 0.36; }
+    }
     master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, 0.05);
     if (ac.state === 'suspended') ac.resume();
-    if (!musicT) musicT = setInterval(music, 240);
+    if (started && !muted && music.paused) music.play().catch(() => {});
+    if (muted && !music.paused) music.pause();
   }
   const sndBtn = $('snd');
   const showSnd = () => sndBtn.setAttribute('aria-pressed', muted);
-  sndBtn.addEventListener('click', () => { muted = !muted; localStorage.setItem('isle-mute', muted ? '1' : '0'); showSnd(); audioOn(); });
+  sndBtn.addEventListener('click', () => { muted = !muted; localStorage.setItem('isle-mute', muted ? '1' : '0'); showSnd(); audioOn(); sfx('unpause', 0.5); });
   showSnd();
 
   /* ── input ─────────────────────────────────────────── */
@@ -995,15 +1211,16 @@
   }
   function hurt(fromX, fromZ) {
     if (P.inv > 0) return;
-    P.hearts--; P.inv = 1.6; SFX.hurt(); drawHearts();
+    P.hearts--; P.inv = 1.6; P.hurtA = 0.5; P.boost = 0; SFX.hurt(); drawHearts();
     const dx = P.x - fromX, dz = P.z - fromZ, l = Math.hypot(dx, dz) || 1;
     P.vx = dx / l * 9; P.vz = dz / l * 9; P.vy = 6; P.ground = false;
-    if (P.hearts <= 0) setTimeout(respawn, 600, true);
+    if (P.hearts <= 0) { sfx('failure', 0.45); setTimeout(respawn, 600, true); }
   }
   function respawn(full) {
-    const s = full ? [SPAWN[0], 0, SPAWN[2]] : P.safe;
+    const s = full ? (P.check || [SPAWN[0], 0, SPAWN[2]]) : P.safe;
     P.x = s[0]; P.z = s[2]; P.y = Math.max(groundH(s[0], s[2]), s[1]) + 0.5; P.vx = P.vy = P.vz = 0; P.on = null;
-    if (full) { P.hearts = 3; say('Ouch!<small>Back to the meadow. Your shards are safe.</small>'); }
+    P.boost = 0; P.launched = false;
+    if (full) { P.hearts = 3; say(P.check ? 'Ouch!<small>Back to the last checkpoint. Your shards are safe.</small>' : 'Ouch!<small>Back to the meadow. Your shards are safe.</small>'); }
     P.inv = 1.2; drawHearts();
   }
 
@@ -1025,8 +1242,12 @@
     const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
     const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
     const gh = groundH(P.x, P.z), wet = P.y < 0.25 && gh < 0.2;
-    const speed = wet ? 4.2 : 7.2, wx = (rx * ix + fx * iz) * speed, wz = (rz * ix + fz * iz) * speed;
-    const acc = P.ground ? 14 : 4.5;
+    const speed = wet ? 4.2 : P.push > 0 ? 2.8 : 7.2;
+    let wx = (rx * ix + fx * iz) * speed, wz = (rz * ix + fz * iz) * speed;
+    if (P.boost > 0) { wx = Math.sin(P.bdir) * 18 + wx * 0.45; wz = Math.cos(P.bdir) * 18 + wz * 0.45; P.boost -= dt; }
+    P.push = Math.max(0, P.push - dt);
+    if (P.launched && il < 0.2) { wx = SPR.ux * 5.4; wz = SPR.uz * 5.4; }
+    const acc = P.ground ? (P.boost > 0 ? 22 : 14) : 4.5;
     if (P.hurtT <= 0 || P.ground) { P.vx = lerp(P.vx, wx, Math.min(1, acc * dt)); P.vz = lerp(P.vz, wz, Math.min(1, acc * dt)); }
     if (Math.hypot(wx, wz) > 0.5) { const ty = Math.atan2(wx, wz); let d = ty - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, 12 * dt); }
     P.walk += Math.hypot(P.vx, P.vz) * dt * 1.55;
@@ -1035,7 +1256,7 @@
       else if (P.jumps < 2) { P.vy = 8.4; P.jumps = 2; P.spin = 1; SFX.jump2(); burst(P.x, P.y + 0.4, P.z, '#ffe27a', 8, 2, 0.08); }
     }
     jumpQ = false;
-    P.vy -= (keys.j && P.vy > 0 ? 19 : 30) * dt;
+    P.vy -= ((keys.j || P.launched) && P.vy > 0 ? 19 : 30) * dt;
     if (P.vy < -30) P.vy = -30;
     const prevY = P.y;
     P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt;
@@ -1049,21 +1270,28 @@
     /* platforms: land on top, bump against sides */
     let support = groundH(P.x, P.z), on = null;
     platforms.forEach(p => {
+      if (p.gone) return;
       const ex = p.hx + PR * 0.6, ez = p.hz + PR * 0.6;
       if (Math.abs(P.x - p.x) > ex || Math.abs(P.z - p.z) > ez) return;
-      if (prevY >= p.y - 0.35 - Math.max(0, -(p.dy || 0)) && P.y <= p.y + 0.05 && P.vy <= 0.5) { if (p.y > support) { support = p.y; on = p; } }
+      if (prevY >= p.y - (p.step || 0.35) - Math.max(0, -(p.dy || 0)) && P.y <= p.y + 0.05 && P.vy <= 0.5) { if (p.y > support) { support = p.y; on = p; } }
       else if (P.y < p.y - 0.35 && P.y + 1.4 > p.y - p.th) {
+        /* head-bump from below (that is how blocks get bonked) */
+        if (P.vy > 0 && prevY + 1.4 <= p.y - p.th + 0.08) { P.y = p.y - p.th - 1.4; P.vy = 0; if (p.block) hitBlock(p); return; }
         const px = ex - Math.abs(P.x - p.x), pz = ez - Math.abs(P.z - p.z);
+        if (p.push && P.ground && pushCrate(p, px < pz ? -Math.sign(P.x - p.x) * px : 0, px < pz ? 0 : -Math.sign(P.z - p.z) * pz)) return;
         if (px < pz) P.x += Math.sign(P.x - p.x) * px; else P.z += Math.sign(P.z - p.z) * pz;
-        if (P.vy > 0 && P.y + 1.4 > p.y - p.th && prevY + 1.4 <= p.y - p.th + 0.05) { P.vy = 0; }
       }
     });
     const wasGround = P.ground;
     if (P.y <= support || (wasGround && P.vy <= 0 && P.y - support < 0.35 && !on === !P.on)) {
-      if (!wasGround && P.vy < -8) { P.squash = 0.3; SFX.land(); burst(P.x, support + 0.05, P.z, '#ffffff', 6, 1.6, 0.08); }
-      P.y = support; P.vy = 0; P.ground = true; P.jumps = 0; P.on = on; P.coyote = 0.12; P.hurtT = 0;
+      if (!wasGround && P.vy < -8) { P.squash = 0.3; P.landT = 0.3; SFX.land(); burst(P.x, support + 0.05, P.z, '#ffffff', 6, 1.6, 0.08); }
+      P.y = support; P.vy = 0; P.ground = true; P.jumps = 0; P.on = on; P.coyote = 0.12; P.hurtT = 0; P.launched = false;
       if (support > 0.6 && !on) P.safe = [P.x, support, P.z];
-      if (on && !on.move && !on.bob) P.safe = [P.x, support, P.z];
+      if (on && !on.move && !on.bob && !on.block && !on.push && !on.gate) P.safe = [P.x, support, P.z];
+      if (on && on.spring) {
+        P.vy = 15; P.ground = false; P.on = null; P.jumps = 1; P.launched = true; P.boost = 0; on.boing = 1;
+        P.vx = SPR.ux * 5.4; P.vz = SPR.uz * 5.4; P.yaw = SPR.dir; SFX.spring(); burst(on.x, on.y, on.z, '#ff8a6a', 10, 3, 0.08);
+      }
     } else {
       if (P.ground) P.coyote = 0.12;
       P.ground = false; P.on = null; P.coyote = Math.max(0, (P.coyote || 0) - dt);
@@ -1079,35 +1307,119 @@
     P.squash *= Math.pow(0.0005, dt);
     P.run = lerp(P.run, P.ground ? clamp(Math.hypot(P.vx, P.vz) / 7.2, 0, 1) : 0, Math.min(1, dt * 10));
     P.air = lerp(P.air, P.ground ? 0 : 1, Math.min(1, dt * 12));
+    P.hurtA -= dt; P.landT -= dt;
+    P.idleT = P.ground && Math.hypot(P.vx, P.vz) < 0.5 ? P.idleT + dt : 0;
   }
-  function slimesUpdate(dt) {
-    slimes.forEach(s => {
-      if (s.dead) { s.dead -= dt; return; }
-      const dx = P.x - s.x, dz = P.z - s.z, dist = Math.hypot(dx, dz);
-      if (s.ground) {
-        s.t -= dt;
-        if (s.t <= 0) {
-          const chase = dist < 9 && Math.abs(P.y - s.y) < 3;
-          s.dir = chase ? Math.atan2(dz, dx) + R(-0.3, 0.3) : Math.hypot(s.x - s.hx, s.z - s.hz) > 7 ? Math.atan2(s.hz - s.z, s.hx - s.x) : rng() * 6.28;
-          s.spd = chase ? 3.6 : 2.2; s.vy = chase ? 6 : 5; s.ground = false; s.t = R(0.5, 1.3); s.sq = -0.3;
-        }
-      } else {
-        const nx = s.x + Math.cos(s.dir) * s.spd * dt, nz = s.z + Math.sin(s.dir) * s.spd * dt;
-        if (groundH(nx, nz) > 0.8) { s.x = nx; s.z = nz; }
-        s.vy -= 20 * dt; s.y += s.vy * dt;
-        if (s.y <= groundH(s.x, s.z)) { s.y = groundH(s.x, s.z); s.vy = 0; s.ground = true; s.sq = 0.4; }
+  const angLerp = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  function enemiesUpdate(dt) {
+    for (const e of enemies) {
+      const ch = CHR[e.kind];
+      if (e.dead > 0) {
+        e.dead -= dt; if (e.dead > 8) e.anim.update(dt);
+        if (e.dead <= 0) { e.dead = 0; e.x = e.hx; e.z = e.hz; e.y = groundH(e.hx, e.hz) + e.fly; e.anim.play(e.fly ? 'Flying' : 'Idle', true, 0); }
+        continue;
       }
-      s.sq *= Math.pow(0.002, dt);
-      if (dist < 1.25 && Math.abs(P.y - s.y - 0.5) < 1.2) {
-        if (P.vy < -1 && P.y > s.y + 0.45) {
-          s.dead = 6; P.vy = 10; P.jumps = 1; SFX.stomp(); burst(s.x, s.y + 0.5, s.z, ['#5ee6b5', '#ff7ad9', '#6fc9ff'][s.kind], 16, 4, 0.12);
-          for (let k = 0; k < 3; k++) coins.push({ x: s.x + Math.cos(k * 2.1) * 1.2, y: s.y + 1, z: s.z + Math.sin(k * 2.1) * 1.2, got: false, ox: 0, oy: 0, oz: 0 });
-        } else hurt(s.x, s.z);
+      const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz);
+      if (Math.hypot(e.x - camPos[0], e.z - camPos[2]) > 80 && dist > 80) continue;
+      e.t -= dt; e.bite = Math.max(0, e.bite - dt);
+      const chase = started && dist < 8 && Math.abs(P.y - e.y) < 3 && P.inv <= 0 && Math.hypot(e.x - e.hx, e.z - e.hz) < 14;
+      if (chase) { e.dir = Math.atan2(dx, dz); e.spd = e.kind === 'skull' ? 3.4 : e.kind === 'bee' ? 3.1 : 2.6; }
+      else if (e.t <= 0) {
+        e.t = R(1.4, 3.4); const home = Math.hypot(e.x - e.hx, e.z - e.hz) > 6;
+        e.dir = home ? Math.atan2(e.hx - e.x, e.hz - e.z) : rng() * 6.28; e.spd = !home && rng() < 0.35 ? 0 : 1.4;
+      }
+      if (e.spd > 0) {
+        const nx = e.x + Math.sin(e.dir) * e.spd * dt, nz = e.z + Math.cos(e.dir) * e.spd * dt, ng = groundH(nx, nz);
+        const ok = e.fly ? ng > 0.2 : e.kind === 'crab' ? ng > 0.25 && ng < 2.8 : ng > 1.4 && Math.abs(ng - groundH(e.x, e.z)) < 0.5;
+        if (ok) { e.x = nx; e.z = nz; } else { e.t = 0; e.spd = 0; }
+        for (const c of colliders) { const cx = e.x - c.x, cz = e.z - c.z, d = Math.hypot(cx, cz), m = c.r + 0.45; if (d < m && d > 1e-4 && e.y < c.top) { e.x = c.x + cx / d * m; e.z = c.z + cz / d * m; } }
+      }
+      const g = groundH(e.x, e.z);
+      e.y = e.fly ? lerp(e.y, Math.max(g, 0) + e.fly + Math.sin(time * 2.6 + e.hx) * 0.3, Math.min(1, dt * 3)) : g;
+      e.yaw = angLerp(e.yaw, e.dir, Math.min(1, dt * 8));
+      e.anim.play(e.bite > 0 ? 'Bite_Front' : e.fly ? 'Flying' : e.spd > 0.1 ? 'Walk' : 'Idle', !(e.bite > 0), 0.12);
+      e.anim.speed = e.spd > 2 ? 1.6 : 1; e.anim.update(dt);
+      /* touching: from above it's a stomp, otherwise it bites */
+      if (!started || dist > 1.0 + PR || P.y > e.y + ch.top + 0.25 || P.y + 1.5 < e.y) continue;
+      if (P.vy < -1 && P.y > e.y + ch.top * 0.45) {
+        e.dead = 9; e.anim.play('Death', false, 0.05); P.vy = keys.j ? 12 : 9.5; P.jumps = 1; SFX.stomp();
+        burst(e.x, e.y + ch.top * 0.6, e.z, { crab: '#ff8a5c', enemy: '#7cd66a', skull: '#e9e4d8', bee: '#ffd34a' }[e.kind], 16, 4, 0.12);
+        for (let k = 0; k < 3; k++) coins.push({ x: e.x + Math.cos(k * 2.1) * 1.2, y: Math.max(groundH(e.x, e.z), 0) + 1, z: e.z + Math.sin(k * 2.1) * 1.2, got: false, ox: 0, oy: 0, oz: 0 });
+      } else if (P.inv <= 0) { e.bite = 0.5; hurt(e.x, e.z); }
+    }
+  }
+  /* crates slide one push at a time; they stay on the plateau and out of the cage and each other */
+  function pushCrate(c, dx, dz) {
+    const nx = c.x + dx, nz = c.z + dz;
+    if (Math.abs(nx - TX) > 3.4 || Math.abs(nz - TZ) > 3.4) return false;
+    if (Math.abs(nx - TX) < 2.96 && Math.abs(nz - TZ) < 2.96) return false;
+    if (crates.some(o => o !== c && Math.abs(o.x - nx) < 1.12 && Math.abs(o.z - nz) < 1.12)) return false;
+    c.x = nx; c.z = nz; P.push = 0.15;
+    if (Math.random() < 0.08) burst(c.x, TY + 0.05, c.z, '#d8c8a0', 2, 0.8, 0.06);
+    return true;
+  }
+  const pops = [];
+  function hitBlock(b) {
+    b.bump = 1;
+    if (b.used) { sfx('lock', 0.4); return; }
+    if (b.block === 'b') { b.gone = true; SFX.brick(); burst(b.x, b.y - 0.5, b.z, '#c0703f', 20, 4.5, 0.13); return; }
+    if (b.block === 'h') { b.used = true; pickups.push({ x: b.x, y: b.y + 0.95, z: b.z, got: 0, once: true }); sfx('purchase', 0.45, SFX.coin); return; }
+    if (--b.left <= 0) b.used = true;
+    nCoins++; hudCoins.textContent = nCoins; bump(hudCoins); sfx('currency', 0.4, SFX.coin);
+    pops.push({ x: b.x, y: b.y + 0.2, z: b.z, t: 0 });
+  }
+  function warp(p) {
+    const q = p.to; P.pipeT = 0; P.pipeLock = q; SFX.pipe();
+    P.x = q.x; P.z = q.z; P.y = q.y + 0.05; P.vy = 9; P.vx = P.vz = 0; P.ground = false; P.on = null; P.jumps = 1;
+    camPos = [q.x + Math.sin(cam.yaw) * cam.dist, q.y + 4, q.z + Math.cos(cam.yaw) * cam.dist];
+    burst(q.x, q.y + 0.4, q.z, '#7cf07a', 16, 3, 0.09);
+  }
+  function levelUpdate(dt) {
+    /* dash pads */
+    if (P.ground) for (const p of pads) if (Math.abs(P.x - p.x) < 1.15 && Math.abs(P.z - p.z) < 1.15 && Math.abs(P.y - p.y) < 0.6) {
+      if (P.boost <= 0.3) { SFX.boost(); burst(P.x, P.y + 0.2, P.z, '#ffe27a', 8, 2.5, 0.07); }
+      P.boost = 0.78; P.bdir = p.a;
+    }
+    spring.boing = Math.max(0, spring.boing - dt * 2.5);
+    /* hoops */
+    hoops.forEach(h => {
+      if (h.t > 0) { h.t -= dt; return; }
+      const dx = P.x - h.x, dy = P.y + 0.8 - h.y, dz = P.z - h.z, sa = Math.sin(h.a), ca = Math.cos(h.a);
+      if (Math.abs(dx * sa + dz * ca) < 0.8 && Math.hypot(dx * ca - dz * sa, dy) < 1.2) {
+        h.t = 5; P.jumps = 1; P.vy = Math.max(P.vy, 6.5); nCoins += 3; hudCoins.textContent = nCoins; bump(hudCoins);
+        sfx('highlight', 0.6, SFX.coin); burst(h.x, h.y, h.z, '#ffe27a', 18, 4, 0.08);
       }
     });
-    slimes.forEach(s => { if (s.dead < 0) { s.dead = 0; s.x = s.hx; s.z = s.hz; s.y = groundH(s.hx, s.hz); } });
+    /* the temple puzzle */
+    if (!solved && Math.hypot(P.x - TX, P.z - TZ) > 32) crates.forEach(c => { c.x = c.x0; c.z = c.z0; });
+    let all = true;
+    plates.forEach(pl => {
+      const on = (P.ground && Math.abs(P.x - pl.x) < 0.75 && Math.abs(P.z - pl.z) < 0.75 && Math.abs(P.y - TY) < 0.3) || crates.some(c => Math.abs(c.x - pl.x) < 0.7 && Math.abs(c.z - pl.z) < 0.7);
+      if (on !== pl.on) { pl.on = on; sfx(on ? 'clicked_in' : 'clicked_out', 0.9, () => tone(on ? 880 : 520, 0.06, 'square', 0.04)); if (on) burst(pl.x, TY + 0.2, pl.z, '#7cf07a', 8, 1.6, 0.07); }
+      all = all && on;
+    });
+    if (all && !solved) { solved = true; templeShard.locked = false; sfx('unlock', 0.7); setTimeout(() => sfx('complete', 0.45), 500); duck(0.1, 5200); say('Click, click, click!<small>The cage sinks into the floor.</small>', 2600); }
+    if (solved && gateT < 1) { gateT = Math.min(1, gateT + dt / 1.6); gates.forEach(g => { g.y = g.by - (GH + 0.05) * smooth(0, 1, gateT); if (gateT >= 1) g.gone = true; }); }
+    /* spikes pop up in waves */
+    spikes.forEach(s => {
+      const up = ((time + s.ph) % 2.6) / 2.6 < 0.42 ? 1 : 0;
+      s.up = lerp(s.up, up, Math.min(1, dt * (up ? 16 : 5)));
+      if (s.up > 0.6 && Math.abs(P.x - s.x) < 0.72 && Math.abs(P.z - s.z) < 0.72 && P.y < s.y + 0.55) hurt(s.x, s.z);
+    });
+    /* saws */
+    saws.forEach(s => { const k = Math.sin(time * s.sp); s.x = s.bx + s.ax * k; s.y = s.by; s.z = s.bz + s.az * k; if (Math.hypot(P.x - s.x, P.y + 0.75 - s.y, P.z - s.z) < 1.05) hurt(s.x, s.z); });
+    /* warp pipes */
+    if (P.ground && P.on && P.on.pipe) { if (P.on !== P.pipeLock) { P.pipeT += dt; if (P.pipeT > 0.55) warp(P.on); } } else { P.pipeT = 0; if (P.ground) P.pipeLock = null; }
+    /* checkpoints */
+    flags.forEach(f => {
+      if (f.on || Math.hypot(P.x - f.x, P.z - f.z) > 1.7 || Math.abs(P.y - f.y) > 2.5) return;
+      flags.forEach(o => { o.on = false; }); f.on = true; P.check = [f.x + 1.2, f.y, f.z];
+      sfx('confirm', 0.5, SFX.coin); say('Checkpoint!', 1300); burst(f.x, f.y + 1.6, f.z, '#6fc9ff', 14, 3, 0.08);
+    });
+    blocks.forEach(b => { b.bump = Math.max(0, b.bump - dt * 5); });
+    for (let i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t > 0.55) { burst(pops[i].x, pops[i].y + 1.4, pops[i].z, '#ffe27a', 6, 2, 0.06); pops.splice(i, 1); } }
   }
-  function collect() {
+  function collect(dt) {
     coins.forEach(c => {
       if (c.got) return;
       if (c.plat) { c.x = c.plat.x + c.ox; c.y = c.plat.y + c.oy; c.z = c.plat.z + c.oz; }
@@ -1116,9 +1428,15 @@
         if (nCoins % 50 === 0 && P.hearts < 3) { P.hearts++; drawHearts(); say('+1 heart!'); }
       }
     });
+    pickups.forEach(h => {
+      if (h.got > 0) { h.got -= dt; return; }
+      if (Math.hypot(P.x - h.x, P.y + 0.8 - h.y, P.z - h.z) > 1.1) return;
+      h.got = h.once ? 1e9 : 45; sfx('purchase', 0.45, SFX.coin); burst(h.x, h.y, h.z, '#ff5f7a', 14, 3, 0.09);
+      if (P.hearts < 3) { P.hearts++; drawHearts(); say('+1 heart!', 1200); } else { nCoins += 5; hudCoins.textContent = nCoins; bump(hudCoins); }
+    });
     shards.forEach(s => {
-      if (s.got || Math.hypot(P.x - s.x, P.y + 0.8 - s.y, P.z - s.z) > 1.5) return;
-      s.got = true; nShards++; hudShards.textContent = nShards; bump(hudShards); SFX.shard(); burst(s.x, s.y, s.z, '#ffc93c', 30, 6, 0.13);
+      if (s.got || s.locked || Math.hypot(P.x - s.x, P.y + 0.8 - s.y, P.z - s.z) > 1.5) return;
+      s.got = true; nShards++; hudShards.textContent = nShards; bump(hudShards); sfx('success', 0.5, SFX.shard); burst(s.x, s.y, s.z, '#ffc93c', 30, 6, 0.13);
       if (P.hearts < 3) { P.hearts = 3; drawHearts(); }
       if (nShards === 12) win(); else say(`Sun shard ${nShards}/12!`);
     });
@@ -1126,29 +1444,23 @@
   function win() {
     won = true; const s = Math.round((performance.now() - startTime) / 1000);
     $('winstats').innerHTML = `All 12 shards in <b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> with <b>${nCoins}</b> coins.`;
-    $('win').hidden = false;
+    $('win').hidden = false; duck(0.06, 7500); sfx('victory', 0.6);
     for (let k = 0; k < 6; k++) setTimeout(() => burst(P.x + R(-4, 4), P.y + R(5, 9), P.z + R(-4, 4), ['#ffc93c', '#ff6ad5', '#6fc9ff', '#5ee6b5'][k % 4], 40, 7, 0.15), k * 350);
   }
   $('again').addEventListener('click', () => { $('win').hidden = true; });
 
-  /* ── the student: six soft parts, animated around their joints ── */
-  const HP = n => MD['hero_' + n].pivot;
-  const HIP = HP('torso'), NECK = HP('head'), SH_L = HP('arm_l'), SH_R = HP('arm_r'), LEG_L = HP('leg_l'), LEG_R = HP('leg_r');
-  const rel = (a, b) => T4(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  function heroParts(t, L) {
-    const run = P.run, air = P.air, ph = P.walk * 2.2, sw = Math.sin(ph), cw = Math.cos(ph);
-    const idle = (1 - run) * (1 - air), breath = Math.sin(t * 2.2) * 0.012 * idle;
-    const bob = Math.abs(cw) * 0.07 * run - 0.04 * run, sq = P.squash;
-    const base = chain(T4(P.x, P.y, P.z), RY(P.yaw + P.spin * Math.PI * 4), S4(1 + sq * 0.35, 1 - sq * 0.6, 1 + sq * 0.35));
-    const legA = sw * 0.75 * run, rise = air * (P.vy > 0 ? 1 : 0.6);
-    L.push({ mesh: M.hero_leg_l, m: chain(base, T4(...LEG_L), T4(0, bob * 0.3, 0), RX(-legA + rise * 0.55), RZ(-0.04 * air)) });
-    L.push({ mesh: M.hero_leg_r, m: chain(base, T4(...LEG_R), T4(0, bob * 0.3, 0), RX(legA - rise * 0.35), RZ(0.04 * air)) });
-    const torso = chain(base, T4(HIP[0], HIP[1] + bob + breath, HIP[2]), RY(sw * 0.13 * run), RX(0.16 * run - 0.08 * air * Math.sign(P.vy)));
-    L.push({ mesh: M.hero_torso, m: torso });
-    L.push({ mesh: M.hero_head, m: chain(torso, rel(NECK, HIP), RY(-sw * 0.1 * run + Math.sin(t * 0.7) * 0.12 * idle), RX(-0.1 * run + 0.05 * Math.sin(t * 1.1) * idle), RZ(Math.sin(t * 0.9) * 0.04 * idle)) });
-    const armSw = sw * 0.85 * run, up = air * 1.05;
-    L.push({ mesh: M.hero_arm_l, m: chain(torso, rel(SH_L, HIP), RX(armSw - 0.25 * air), RZ(-0.12 - up - 0.06 * idle * Math.sin(t * 2.2))) });
-    L.push({ mesh: M.hero_arm_r, m: chain(torso, rel(SH_R, HIP), RX(-armSw - 0.25 * air), RZ(0.12 + up + 0.06 * idle * Math.sin(t * 2.2))) });
+  /* ── the student: the platformer pack's rigged character in a violet hoodie, glasses and backpack ── */
+  const heroA = new Anim(CHR.hero, 'Idle');
+  function heroAnim(dt) {
+    const sp = Math.hypot(P.vx, P.vz), A = heroA;
+    let c = 'Idle', loop = true, spd = 1;
+    if (P.hurtA > 0) { c = 'HitReact'; loop = false; }
+    else if (!P.ground) { c = P.vy > 1.5 ? 'Jump' : 'Jump_Idle'; loop = c === 'Jump_Idle'; }
+    else if (P.landT > 0 && sp < 2) { c = 'Jump_Land'; loop = false; }
+    else if (sp > 4.6) { c = 'Run'; spd = clamp(sp / 7.2, 0.85, 1.9); }
+    else if (sp > 0.5) { c = 'Walk'; spd = clamp(sp / 3, 0.6, 1.5); }
+    else if (P.idleT > 7) { c = 'Wave'; loop = false; if (A.clip === 'Wave' && A.done) { P.idleT = 0; c = 'Idle'; loop = true; } }
+    A.play(c, loop, c === 'Jump' ? 0.08 : 0.16); A.speed = spd; A.update(dt);
   }
 
   /* ── render ────────────────────────────────────────── */
@@ -1170,18 +1482,32 @@
     LVP = mul(ortho(-ext - sx, ext - sx, -ext - sy, ext - sy, 1, 320), view);
   }
   function drawList(t) {
-    const L = [{ mesh: TERRAIN, m: I4(), detail: 0.1, cast: true }];
-    PROPS.forEach(p => L.push({ mesh: p, m: I4(), cast: true, cx: p.cx, cz: p.cz, r: PCS * 0.75 }));
-    platforms.forEach(p => { if (p.mesh) L.push({ mesh: p.mesh, m: chain(T4(p.x, p.y, p.z), RY(p.rot || 0)), cast: true }); });
+    const L = [{ mesh: TERRAIN, m: I4(), detail: 0.1, cast: true }, { mesh: M.temple_base, m: TBASE, cast: true }];
+    PROPS.forEach(p => L.push({ mesh: p, m: I4(), cast: true, occ: true, cx: p.cx, cz: p.cz, r: PCS * 0.75 }));
+    platforms.forEach(p => {
+      if (!p.mesh || p.gone) return;
+      const bob = p.bump ? Math.sin(p.bump * Math.PI) * 0.3 : 0;
+      L.push({ mesh: p.mesh, m: chain(T4(p.x, p.y + (p.oy || 0) + bob, p.z), RY(p.rot || 0), p.sc ? S4(...p.sc) : I4()), cast: true, occ: !p.block, tint: p.used ? [0.55, 0.42, 0.36] : null });
+    });
     L.push({ mesh: M.lh_lamp, m: chain(T4(LH[0], LH[1], LH[2])), emit: 0.55 + 0.25 * Math.sin(t * 2) });
-    if (started && !(P.inv > 0 && Math.floor(t * 12) % 2)) { const n = L.length; heroParts(t, L); for (let k = n; k < L.length; k++) L[k].cast = true; }
-    slimes.forEach(s => {
-      if (s.dead) return;
-      const st = s.ground ? s.sq : -0.25 + s.sq;
-      L.push({ mesh: M['slime_' + s.kind], m: chain(T4(s.x, s.y, s.z), RY(Math.PI / 2 - s.dir), S4(1 + st * 0.4, 1 - st, 1 + st * 0.4)), cast: true });
+    plates.forEach(pl => L.push({ mesh: M[pl.on ? 'button_green' : 'button_red'], m: chain(T4(pl.x, TY - (pl.on ? 0.09 : 0), pl.z), S4(1.35)), cast: true }));
+    L.push({ mesh: M.spring, m: chain(T4(spring.x, spring.y - 0.6, spring.z), RY(SPR.a), S4(2.2, 1.2 * (1 - 0.5 * Math.sin(spring.boing * Math.PI)), 2.2)), cast: true });
+    hoops.forEach(h => L.push({ mesh: M.hoop, m: chain(T4(h.x, h.y - 2.25, h.z), RY(h.a), S4(1.5)), emit: h.t > 0 ? 0.55 : 0.1, cast: true }));
+    saws.forEach(s => L.push({ mesh: M.saw, m: chain(T4(s.x, s.y, s.z), RY(s.a), RZ(t * 10), S4(1.3)), cast: true }));
+    spikes.forEach(s => { if (Math.hypot(s.x - camPos[0], s.z - camPos[2]) < 80) L.push({ mesh: M.spiketrap, m: chain(T4(s.x, s.y - 0.45 * (1 - s.up), s.z), S4(1.4)), cast: true }); });
+    flags.forEach(f => L.push({ mesh: M[f.on ? 'flag_yellow' : 'flag_blue'], m: chain(T4(f.x, f.y - 0.05, f.z), RY(f.a + (f.on ? Math.sin(t * 3) * 0.1 : 0)), S4(1.7)), cast: true }));
+    L.push({ mesh: M.goal, m: chain(T4(SKY[0] - 2.4, SKY[1], SKY[2] + 2.2), RY(0.6), S4(1.3)), cast: true });
+    pickups.forEach(h => { if (h.got <= 0) L.push({ mesh: M.heart, m: chain(T4(h.x, h.y + Math.sin(t * 3 + h.x) * 0.12, h.z), RY(t * 2), S4(1.8)), emit: 0.25, cast: true }); });
+    pops.forEach(p => L.push({ mesh: M.coin, m: chain(T4(p.x, p.y + p.t * 5 - p.t * p.t * 4, p.z), RY(t * 14)), emit: 0.4 }));
+    if (started && !(P.inv > 0 && Math.floor(t * 12) % 2))
+      L.push({ mesh: CHR.hero.mesh, skin: true, bones: heroA.bones(), cast: true, m: chain(T4(P.x, P.y, P.z), RY(P.yaw + P.spin * Math.PI * 4), S4(1 + P.squash * 0.35, 1 - P.squash * 0.6, 1 + P.squash * 0.35)) });
+    enemies.forEach(e => {
+      if ((e.dead > 0 && e.dead < 8.45) || Math.hypot(e.x - camPos[0], e.z - camPos[2]) > 75) return;
+      const sq = e.dead > 0 ? Math.max(0.15, (e.dead - 8.45) / 0.55) : 1;
+      L.push({ mesh: CHR[e.kind].mesh, skin: true, bones: e.anim.bones(), cast: true, m: chain(T4(e.x, e.y, e.z), RY(e.yaw), S4(1, sq, 1)) });
     });
     coins.forEach(c => { if (!c.got && Math.hypot(c.x - camPos[0], c.z - camPos[2]) < 90) L.push({ mesh: M.coin, m: chain(T4(c.x, c.y + Math.sin(t * 3 + c.x) * 0.08, c.z), RY(t * 3 + c.z)), emit: 0.3 }); });
-    shards.forEach(s => { if (!s.got) L.push({ mesh: M.shard, m: chain(T4(s.x, s.y + Math.sin(t * 2 + s.x) * 0.2, s.z), RY(t * 1.5), RX(Math.sin(t * 1.3 + s.z) * 0.15)), emit: 0.6 }); });
+    shards.forEach(s => { if (!s.got) L.push({ mesh: M.shard, m: chain(T4(s.x, s.y + Math.sin(t * 2 + s.x) * 0.2, s.z), RY(t * (s.locked ? 0.5 : 1.5)), RX(Math.sin(t * 1.3 + s.z) * 0.15)), emit: s.locked ? 0.25 : 0.6 }); });
     parts.forEach(p => L.push({ mesh: M.ball, m: chain(T4(p.x, p.y, p.z), S4(p.s * Math.min(1, p.l * 3))), tint: p.col, emit: 0.75 }));
     clouds.forEach(c => L.push({ mesh: c.m, m: chain(T4(c.x, c.y, c.z), RY(c.a), S4(c.s)), emit: 0.45 }));
     return L;
@@ -1197,9 +1523,11 @@
     gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
     gl.useProgram(DEPTH.p); gl.uniformMatrix4fv(DEPTH.u.uLVP, false, LVP);
     L.forEach(d => {
-      if (!d.cast || (d.r && Math.hypot(d.cx - shadowC[0], d.cz - shadowC[2]) > shadowExt * 1.45 + d.r)) return;
+      if (d.skin || !d.cast || (d.r && Math.hypot(d.cx - shadowC[0], d.cz - shadowC[2]) > shadowExt * 1.45 + d.r)) return;
       gl.uniformMatrix4fv(DEPTH.u.uM, false, d.m); drawMesh(d.mesh);
     });
+    gl.useProgram(DEPTH_S.p); gl.uniformMatrix4fv(DEPTH_S.u.uLVP, false, LVP);
+    L.forEach(d => { if (!d.skin) return; gl.uniformMatrix4fv(DEPTH_S.u.uM, false, d.m); gl.uniform3fv(DEPTH_S.u['uB[0]'], d.bones); drawMesh(d.mesh); });
     gl.useProgram(DEPTH_I.p); gl.uniformMatrix4fv(DEPTH_I.u.uLVP, false, LVP);
     const sr = shadowExt * 1.45;
     drawKits(DEPTH_I, (x, z, r) => Math.abs(x - shadowC[0]) < sr + r && Math.abs(z - shadowC[2]) < sr + r, true);
@@ -1230,13 +1558,21 @@
     common(LIT); gl.uniform1f(LIT.u.uWind, 1);
     const fx = F[0], fz = F[2], fl = Math.hypot(fx, fz) || 1;
     L.forEach(d => {
+      if (d.skin) return;
       if (d.r) { const dx = d.cx - camPos[0], dz = d.cz - camPos[2], dd = Math.hypot(dx, dz); if (dd > d.r * 1.3 && (dx * fx + dz * fz) / (dd * fl) < -0.25) return; }
       gl.uniformMatrix4fv(LIT.u.uM, false, d.m); gl.uniform3fv(LIT.u.uTint, d.tint || [1, 1, 1]);
-      gl.uniform1f(LIT.u.uEmit, d.emit || 0); gl.uniform1f(LIT.u.uDetail, d.detail || 0);
+      gl.uniform1f(LIT.u.uEmit, d.emit || 0); gl.uniform1f(LIT.u.uDetail, d.detail || 0); gl.uniform1f(LIT.u.uOcc, d.occ && started ? 1 : 0);
       drawMesh(d.mesh);
     });
+    /* 3a. the animated characters */
+    common(LIT_S); gl.uniform1f(LIT_S.u.uWind, 0); gl.uniform1f(LIT_S.u.uDetail, 0); gl.uniform1f(LIT_S.u.uOcc, 0);
+    L.forEach(d => {
+      if (!d.skin) return;
+      gl.uniformMatrix4fv(LIT_S.u.uM, false, d.m); gl.uniform3fv(LIT_S.u.uTint, d.tint || [1, 1, 1]); gl.uniform1f(LIT_S.u.uEmit, d.emit || 0);
+      gl.uniform3fv(LIT_S.u['uB[0]'], d.bones); drawMesh(d.mesh);
+    });
     /* 3b. the nature kit, instanced and culled to the view */
-    common(LIT_I); gl.uniform1f(LIT_I.u.uWind, 1); gl.uniform3fv(LIT_I.u.uTint, [1, 1, 1]); gl.uniform1f(LIT_I.u.uEmit, 0); gl.uniform1f(LIT_I.u.uDetail, 0);
+    common(LIT_I); gl.uniform1f(LIT_I.u.uWind, 1); gl.uniform1f(LIT_I.u.uOcc, started ? 1 : 0); gl.uniform3fv(LIT_I.u.uTint, [1, 1, 1]); gl.uniform1f(LIT_I.u.uEmit, 0); gl.uniform1f(LIT_I.u.uDetail, 0);
     const cosH = Math.cos(Math.atan(Math.tan(fov / 2) * Math.max(asp, 1)) + 0.35);
     drawKits(LIT_I, (x, z, r, k) => {
       const dx = x - camPos[0], dz = z - camPos[2], dd = Math.hypot(dx, dz);
@@ -1300,6 +1636,7 @@
       return;
     }
     if (keys.q) cam.yaw += 1.8 * dt; if (keys.e) cam.yaw -= 1.8 * dt;
+    if (P.boost > 0 && look_.id === null) cam.yaw = angLerp(cam.yaw, P.yaw + Math.PI, Math.min(1, dt * 3.5));
     const tgt = [P.x, P.y + 1.25, P.z];
     let want = [tgt[0] + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, tgt[1] + Math.sin(cam.pitch) * cam.dist, tgt[2] + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist];
     /* pull in if the hillside is in the way */
@@ -1320,17 +1657,24 @@
   let qScale = 1, perfMs = 0, perfN = 0;   /* drops the render resolution on devices that can't keep up */
   addEventListener('resize', resize); resize();
   try { setupFX(cv.width, cv.height); } catch (e) { FX.ok = false; }
-  let last = performance.now(), nearSign = false;
+  let last = performance.now(), talkNow = null;
+  const TALK = [
+    { x: TUR[0], z: TUR[2], r: 4, who: 'Old Shellby', say: () => nShards >= 12 ? 'You did it! The sun is whole again. Feel free to keep wandering.' :
+      `Ah, a student! The sun broke into twelve shards. Follow the golden beams. Race the speedway to the east, climb the floating steps behind the hill, solve the temple's riddle, and bonk every ? block you see. ${12 - nShards} still out there.` },
+    { x: TSIGN[0], z: TSIGN[2], r: 3.2, who: 'Temple riddle', say: () => solved ? 'The cage is open. The shard is yours.' : 'Three plates, one shard. Hold all three down at once. The crates are heavy, but they listen.' },
+    { x: speedAt(0)[0], z: speedAt(0)[1], r: 4.5, who: 'Speedway', say: () => 'Run over the arrow pads to dash. The spring at the end throws you skyward: fly through the hoops, each one gives your double jump back.' },
+    { x: pipes[0].x, z: pipes[0].z, r: 3.2, who: 'Warp pipe', say: () => 'Stand on top for a moment to pop out in the deep forest.' }
+  ];
   function frame(now) {
     const raw = now - last, dt = Math.min(0.033, raw / 1000); last = now; time += dt;
     if (raw < 200) { perfMs += raw; if (++perfN === 90) { if (perfMs / perfN > 24 && qScale > 0.62) { qScale *= 0.85; resize(); } perfMs = perfN = 0; } }
     movePlatforms(time);
     if (started) {
-      physics(dt); slimesUpdate(dt); collect();
-      const near = Math.hypot(P.x - TUR[0], P.z - TUR[2]) < 4;
-      if (near !== nearSign) {
-        nearSign = near; bubble.hidden = !near;
-        bubble.innerHTML = `<b>Old Shellby</b>${nShards >= 12 ? 'You did it! The sun is whole again. Feel free to keep wandering.' : `Ah, a student! The sun broke into twelve shards. Follow the golden beams! Some are high up: the floating steps behind the hill lead to a sky island, and the old lighthouse has stones to climb. ${12 - nShards} still out there.`}`;
+      physics(dt); levelUpdate(dt); collect(dt); heroAnim(dt);
+      let tk = null; for (const k of TALK) if (Math.hypot(P.x - k.x, P.z - k.z) < k.r) tk = k;
+      if (tk !== talkNow) {
+        if (tk) { bubble.innerHTML = `<b>${tk.who}</b>${tk.say()}`; sfx('menu_open', 0.35); } else sfx('menu_close', 0.3);
+        talkNow = tk; bubble.hidden = !tk;
       }
       /* compass to the nearest shard */
       let best = null, bd = 1e9;
@@ -1340,6 +1684,7 @@
         arrow.style.transform = `rotate(${-relA}rad)`; distEl.textContent = Math.round(bd) + ' m';
       } else distEl.textContent = 'all found!';
     }
+    enemiesUpdate(dt);
     clouds.forEach(c => { c.x += c.v * dt; if (c.x > 170) c.x = -170; });
     parts.forEach(p => { p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.l -= dt; });
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].l <= 0) parts.splice(i, 1);
@@ -1358,6 +1703,6 @@
   }
   startBtn.addEventListener('click', start);
   startBtn.disabled = false; startBtn.textContent = 'Play';
-  window.__isle = { grassN: grass.reduce((a, g) => a + g.n, 0), tris: { terrain: TERRAIN.n / 3, props: PROPS.reduce((a, p) => a + p.n / 3, 0) }, kit: Object.fromEntries(KITS.map(k => [k.name, k.data.length / 8])), fx: () => FX.ok, P, shards, platforms, groundH, LH, SKY, ISLET, cam, get started() { return started; } };
+  window.__isle = { step: (dt, n = 1) => { for (let i = 0; i < n; i++) { time += dt; movePlatforms(time); physics(dt); levelUpdate(dt); collect(dt); enemiesUpdate(dt); } }, keys, plates, crates, gates, enemies, blocks, pipes, hoops, pads, spring, skyChain, spikes, flags, speedAt, TEMPLE, heroA, get solved() { return solved; }, grassN: grass.reduce((a, g) => a + g.n, 0), tris: { terrain: TERRAIN.n / 3, props: PROPS.reduce((a, p) => a + p.n / 3, 0) }, kit: Object.fromEntries(KITS.map(k => [k.name, k.data.length / 8])), fx: () => FX.ok, P, shards, platforms, groundH, LH, SKY, ISLET, cam, get started() { return started; } };
   requestAnimationFrame(t => { last = t; frame(t); });
 })();

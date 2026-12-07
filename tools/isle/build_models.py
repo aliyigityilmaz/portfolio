@@ -120,6 +120,9 @@ def solid(build, voxel=None, smooth=0, subsurf=0, bevel=None, tris=None, disp=No
     bm = bmesh.new(); bm.from_mesh(me2)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bm.normal_update()
+    if sharp:   # crisp edges: split where faces meet at more than `sharp` degrees
+        bmesh.ops.split_edges(bm, edges=[e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(sharp)])
+        bm.normal_update()
     if disp:
         moves = [(v, v.normal.copy() * disp(v.co)) for v in bm.verts]
         for v, d in moves: v.co += d
@@ -399,26 +402,66 @@ chim = solid(lambda bm: lathe(bm, [(0, 0.3), (1.4, 0.26), (1.55, 0.32), (1.75, 0
 base_ring = solid(lambda bm: rbox(bm, (0, 0, 0.12), (3.7, 3.3, 0.5)), bevel=(0.2, 4), disp=lambda c: 0.05 * nz(c, 4)).paint(stone_paint(0.9))
 model('cottage', [cot_w, cot_r, cot_d, cot_win, chim, base_ring])
 
-def temple_base(bm):
-    lathe(bm, [(-0.9, 7.5), (-0.1, 7.6), (0.0, 7.4), (0.0, 0.0)], seg=48)
-    lathe(bm, [(-0.2, 2.25), (0.5, 2.15), (0.6, 2.0), (0.6, 0.0)], seg=32)
-    for k in range(4):
-        a = TAU * k / 4 + 0.4
-        rbox(bm, (math.cos(a) * 6.9, math.sin(a) * 6.9, -0.35), (1.8, 1.8, 0.7))  # steps
-tb = solid(temple_base, voxel=0.08, smooth=2, tris=4000, disp=lambda c: 0.03 * nz(c, 2.5)).paint(lambda p, n: mix(stone_paint(0.7)(p, n), hx('#cfc2a4'), 0.35 if p.z > 0.55 else 0.0))
-glyph = solid(lambda bm: tube(bm, [V((math.cos(a) * 1.6, math.sin(a) * 1.6, 0.62)) for a in [TAU * k / 40 for k in range(41)]], [0.05] * 41, seg=6, cap=False)).paint(lambda p, n: hx('#ffcf5a'))
-model('temple_base', [tb, glyph])
-def pillar(bm, h, broken):
-    prof = [(0, 0.75), (0.32, 0.72), (0.42, 0.56), (h * 0.5, 0.52), (h - 0.1, 0.5)]
-    if not broken: prof += [(h, 0.62)]
-    else: prof += [(h, 0.42)]
-    lathe(bm, prof + [(h + (0.02 if not broken else 0.3), 0.0)], seg=24)
-    if not broken: rbox(bm, (0, 0, h + 0.17), (1.4, 1.4, 0.35))
-for nm, h, broken in (('pillar_tall', 4.4, False), ('pillar_broken', 1.6, True)):
-    pl = solid(lambda bm, h=h, b=broken: pillar(bm, h, b), voxel=0.05, smooth=2, tris=1200,
-               disp=(lambda c, h=h: (0.18 * nz(c, 2.6, 3) - 0.1 if c.z > h - 0.2 else 0.012 * nz(c, 8))) if broken else (lambda c: 0.015 * nz(c, 6)))
-    model(nm, pl.paint(stone_paint(0.85)))
+def prism(bm, ring, levels):
+    """extrude a closed 2D outline through (z, scale) levels, capped at both ends"""
+    rows = [[bm.verts.new((x * sc, y * sc, z)) for x, y in ring] for z, sc in levels]
+    n = len(ring)
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
+def chamfer_box(bm, c, s, ch=0.06):
+    hx_, hy_, hz_ = s[0] / 2, s[1] / 2, s[2] / 2
+    ring = [(hx_ - ch, -hy_), (hx_, -hy_ + ch), (hx_, hy_ - ch), (hx_ - ch, hy_), (-hx_ + ch, hy_), (-hx_, hy_ - ch), (-hx_, -hy_ + ch), (-hx_ + ch, -hy_)]
+    ring = [(x + c[0], y + c[1]) for x, y in ring]
+    lv = [(c[2] - hz_, 1.0), (c[2] + hz_ - ch, 1.0)]
+    rows = [[bm.verts.new((x, y, z)) for x, y in ring] for z, _ in lv]
+    top = [bm.verts.new((c[0] + (x - c[0]) * (1 - ch / max(hx_, hy_)), c[1] + (y - c[1]) * (1 - ch / max(hx_, hy_)), c[2] + hz_)) for x, y in ring]
+    rows.append(top); n = len(ring)
+    for a, b in zip(rows, rows[1:]):
+        for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
 
+def temple_base(bm):
+    # square stepped platform with a stair on each side and a raised pedestal
+    chamfer_box(bm, (0, 0, -0.65), (15.0, 15.0, 0.5), 0.08)
+    chamfer_box(bm, (0, 0, -0.2), (13.0, 13.0, 0.4), 0.08)
+    chamfer_box(bm, (0, 0, 0.3), (2.9, 2.9, 0.6), 0.07)
+    for k in range(4):
+        a = TAU * k / 4; ca, sa = round(math.cos(a)), round(math.sin(a))
+        for st in range(2):
+            w = 3.2 - st * 0.4
+            chamfer_box(bm, (ca * (7.9 + 0.5 - st * 0.5), sa * (7.9 + 0.5 - st * 0.5), -0.75 + st * 0.25), (w if sa else 1.0, 1.0 if sa else w, 0.3), 0.05)
+def temple_paint(p, n):
+    c = stone_paint(0.12)(p, n)
+    # tile seams on the top surfaces
+    if n.z > 0.9 and p.z > -0.05 and (abs((p.x + 0.5) % 1.3 - 0.65) > 0.6 or abs((p.y + 0.5) % 1.3 - 0.65) > 0.6): c = mul(c, 0.86)
+    return mix(c, hx('#cfc2a4'), 0.3 if p.z > 0.55 else 0.0)
+tb = solid(temple_base, sharp=35, disp=lambda c: 0.012 * nz(c, 3)).paint(temple_paint)
+glyph = solid(lambda bm: tube(bm, [V((math.cos(a) * 1.25, math.sin(a) * 1.25, 0.62)) for a in [TAU * k / 40 for k in range(41)]], [0.05] * 41, seg=6, cap=False)).paint(lambda p, n: hx('#ffcf5a'))
+model('temple_base', [tb, glyph])
+
+def flutes(r, n=16, depth=0.07):
+    """outline of a fluted column: flat ridges with shallow grooves between"""
+    out = []
+    for i in range(n):
+        a0 = TAU * i / n
+        for f, rr in ((0.0, r), (0.22, r), (0.5, r - depth), (0.78, r)):
+            a = a0 + f * TAU / n; out.append((math.cos(a) * rr, math.sin(a) * rr))
+    return out
+def pillar(bm, h, broken):
+    chamfer_box(bm, (0, 0, 0.18), (1.5, 1.5, 0.36), 0.06)                # plinth
+    chamfer_box(bm, (0, 0, 0.44), (1.2, 1.2, 0.18), 0.04)
+    top = h - (0.0 if broken else 0.5)
+    prism(bm, flutes(0.5), [(0.5, 1.0), (top * 0.5, 0.97), (top, 0.92)])  # fluted shaft, slight taper
+    if broken:   # snapped-off top: jagged, sloping break
+        for v in bm.verts:
+            if abs(v.co.z - top) < 1e-6: v.co.z -= 0.18 + 0.22 * nz(v.co, 2.4, 3) + 0.25 * (v.co.x + 0.5)
+    if not broken:
+        prism(bm, [(math.cos(TAU * i / 16) * 0.5, math.sin(TAU * i / 16) * 0.5) for i in range(16)], [(top, 0.95), (top + 0.12, 1.25), (top + 0.18, 1.3)])  # echinus
+        chamfer_box(bm, (0, 0, top + 0.33), (1.45, 1.45, 0.3), 0.05)     # abacus
+for nm, h, broken in (('pillar_tall', 4.4, False), ('pillar_broken', 1.6, True)):
+    pl = solid(lambda bm, h=h, b=broken: pillar(bm, h, b), sharp=30)
+    model(nm, pl.paint(stone_paint(0.85)))
 def lh_tower(bm):
     lathe(bm, [(-0.3, 1.78)] + [(z * 0.25, 1.75 - 0.63 * z * 0.25 / 11) for z in range(45)] + [(11.05, 0.9), (11.05, 0.0)], seg=36)
 lh_paint = lambda p, n: (hx('#2b2f3a') if (n.y < -0.85 and abs(p.x) < 0.4 and p.z < 1.6) or (n.y < -0.8 and abs(p.x) < 0.22 and abs(p.z - 6.3) < 0.35) else mix(hx('#e2483f'), hx('#f8f4ea'), 1.0 if int(p.z / 2.2) % 2 else 0.0))
@@ -503,7 +546,7 @@ for k in range(3):
 # ════════════════════════════════════════════════════════════
 def to_game(v): return (v.x, v.z, -v.y)  # Blender Z-up/-Y-front -> game Y-up/+Z-front
 # nature props now come from the Stylized Nature MegaKit (build_nature.py); keep only what the game still draws
-GAME = [m for m in MODELS if not m[0].startswith(('tree_', 'pine_', 'bush_', 'rock_', 'flower_', 'mushroom'))]
+GAME = [m for m in MODELS if not m[0].startswith(('tree_', 'pine_', 'bush_', 'rock_', 'flower_', 'mushroom', 'hero_', 'slime_'))]
 out = bytearray(b'ISLE'); out += struct.pack('<I', len(GAME))
 def pad4():
     while len(out) % 4: out.append(0)
