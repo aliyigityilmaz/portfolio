@@ -129,10 +129,10 @@
     document.getElementById('games').innerHTML = STEAM.map(g => `
       <article class="node gnode" data-reveal>
         <div class="ins">${g.stack.map(s => `<span class="pin">${esc(s)}</span>`).join('')}</div>
-        <div class="mid"><img src="${g.img}" alt="${esc(g.title)} cover art" loading="lazy">
+        <div class="mid"><img src="${g.img}" width="748" height="896" alt="${esc(g.title)} cover art" loading="lazy">
           <div><h3>${esc(g.title)}</h3><small>${esc(g.role)} · ${g.year}</small><p>${esc(g.blurb)}</p></div></div>
         <div class="outp"><span class="state ${g.status === 'Free demo' ? 'demo' : ''}">${g.status}</span>
-          ${g.links.map(([label, url], i) => `<a class="exec${i ? ' alt' : ''}" href="${url}" target="_blank" rel="noopener">${esc(label)}</a>`).join('')}</div>
+          ${g.links.map(([label, url], i) => `<a class="exec${i ? ' alt' : ' pri'}" href="${url}" target="_blank" rel="noopener">${esc(label)}</a>`).join('')}</div>
       </article>`).join('');
 
     document.getElementById('sys').innerHTML = SYSTEMS.map(s => `
@@ -145,9 +145,20 @@
 
     const hero = document.getElementById('herograph');
     wire(hero, [['o1', 'r1', '#5ee6b5'], ['o2', 'r2', '#8b7bff'], ['o3', 'r3', '#ffcf5a'], ['o4', 'r4', '#ff7a8a']]);
-    wire(document.querySelector('.board'), [['tn', 'craft', '#5ee6b5'], ['tn', 'shop', '#5ee6b5'], ['craft', 'prog', '#8b7bff'],
-      ['shop', 'prog', '#8b7bff'], ['prog', 'ui', '#ffcf5a'], ['shop', 'ec', '#ff7a8a', 1]]);
+    wire(document.querySelector('.lane.main'), [['tn', 'craft', '#5ee6b5'], ['tn', 'shop', '#5ee6b5'], ['craft', 'prog', '#8b7bff'],
+      ['shop', 'prog', '#8b7bff'], ['shop', 'ui', '#ffcf5a']]);
     reveal();
+
+    /* highlight the nav link of the section in view */
+    const links = [...document.querySelectorAll('#site-nav a')];
+    const secs = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    const spy = () => {
+      const y = innerHeight * 0.35; let cur = null;
+      secs.forEach(s => { if (s.getBoundingClientRect().top <= y) cur = s; });
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
+      links.forEach(a => a.classList.toggle('on', !!cur && a.getAttribute('href') === '#' + cur.id));
+    };
+    addEventListener('scroll', spy, { passive: true }); spy();
 
     /* mobile menu */
     const btn = document.getElementById('menu-btn'), nav = document.getElementById('site-nav');

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Lilita+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -111,15 +111,26 @@
   <!-- DESIGN BOARD -->
   <section class="blk" id="board"><div class="wrap">
     <h2 data-reveal>On the design board</h2>
-    <p class="intro" data-reveal>What I'm building now. Tinker's Nook is my main project: I design it, write all of the code and lead the team.</p>
+    <p class="intro" data-reveal>What I'm building now. Tinker's Nook is my main project: I design it, write all of the code and lead the team. Endless Check comes after it, as a separate game.</p>
     <div class="board" data-reveal>
-      <svg class="wires" fill="none" stroke-width="2.5" aria-hidden="true"></svg>
-      <div class="node bn big" data-n="tn" style="left:30px;top:40px"><div class="hd">Tinker's Nook · current</div><img src="assets/games/tinkersnook.webp" width="748" height="896" alt="Tinker's Nook cover art" loading="lazy"><div class="b">2D cozy shop management. Design, all code, team lead. <a href="https://store.steampowered.com/app/5192760/Tinkers_Nook/" target="_blank" rel="noopener">Wishlist on Steam</a></div></div>
-      <div class="node bn mi" data-n="craft" style="left:420px;top:40px"><div class="hd">system</div><div class="b"><b>Crafting loop</b>gather → craft → stock</div></div>
-      <div class="node bn mi" data-n="shop" style="left:420px;top:210px"><div class="hd">system</div><div class="b"><b>Shop loop</b>customers, prices, rhythm</div></div>
-      <div class="node bn mi" data-n="prog" style="left:720px;top:120px"><div class="hd">system</div><div class="b"><b>Progression</b>unlocks and upgrades</div></div>
-      <div class="node bn" data-n="ui" style="right:20px;top:250px;width:190px"><div class="hd">design</div><div class="b"><b>UI flow</b>every screen in-house</div></div>
-      <div class="node bn vi" data-n="ec" style="left:640px;top:330px;width:250px"><div class="hd">next project</div><div class="b"><b>Endless Check</b>mastery, a difficulty curve you can feel</div></div>
+      <div class="lane main">
+        <div class="lane-hd"><span>Now</span> Tinker's Nook</div>
+        <svg class="wires" fill="none" stroke-width="2.5" aria-hidden="true"></svg>
+        <div class="node bn big" data-n="tn" style="left:24px;top:56px"><div class="hd">Tinker's Nook · current</div><img src="assets/games/tinkersnook.webp" width="748" height="896" alt="Tinker's Nook cover art" loading="lazy"><div class="b">2D cozy shop management. Design, all code, team lead. <a href="https://store.steampowered.com/app/5192760/Tinkers_Nook/" target="_blank" rel="noopener">Wishlist on Steam</a></div></div>
+        <div class="node bn mi" data-n="craft" style="left:41%;top:56px"><div class="hd">system</div><div class="b"><b>Crafting loop</b>gather → craft → stock</div></div>
+        <div class="node bn mi" data-n="shop" style="left:41%;top:246px"><div class="hd">system</div><div class="b"><b>Shop loop</b>customers, prices, rhythm</div></div>
+        <div class="node bn" data-n="prog" style="right:28px;top:126px;width:180px"><div class="hd">system</div><div class="b"><b>Progression</b>unlocks and upgrades</div></div>
+        <div class="node bn go" data-n="ui" style="right:28px;top:306px;width:180px"><div class="hd">design</div><div class="b"><b>UI flow</b>every screen in-house</div></div>
+      </div>
+      <div class="lane next">
+        <div class="lane-hd"><span>Next</span> a separate game</div>
+        <div class="node bn ec">
+          <div class="hd">Endless Check · next project</div>
+          <img src="assets/games/endlesscheck.webp" width="748" height="896" alt="Endless Check title art: chess pieces in front of a castle at sunset" loading="lazy">
+          <div class="b"><b>Endless Check</b>A game about mastery, with a difficulty curve you can feel.</div>
+          <div class="pills"><span>Mastery</span><span>Difficulty curve</span></div>
+        </div>
+      </div>
     </div>
   </div></section>
 
@@ -139,21 +150,25 @@
         <div class="hd">Graduation prototype</div>
         <img src="assets/games/personal3.webp" width="315" height="250" alt="Sylvara title art" loading="lazy">
         <div class="b"><b>Sylvara</b>Turn-based open world RPG. I built every system outside combat: player controller, inventory, crafting, time, puzzles, dialogue, quests and all UI.</div>
+        <span class="go">More on itch.io ↗</span>
       </a>
       <a class="node sp" data-reveal href="https://aliyigityilmaz.itch.io" target="_blank" rel="noopener">
         <div class="hd">Erasmus capstone</div>
         <img src="assets/games/personal1.webp" width="315" height="250" alt="Lightyears title art" loading="lazy">
         <div class="b"><b>Lightyears</b>A full bullet hell: enemy AI and behaviour trees, weapons, skill trees, upgrades and multi-phase boss fights. All mine.</div>
+        <span class="go">More on itch.io ↗</span>
       </a>
       <a class="node sp" data-reveal href="arcade/">
         <div class="hd">Playable here · 9 games</div>
         <img src="assets/games/arcade.webp" width="315" height="250" alt="Four arcade games: a maze chase, an invader shooter, a vector space-rock shooter and a girder climber" loading="lazy">
         <div class="b"><b>Pocket arcade</b>Nine arcade games in the classic genres, written from scratch in canvas: own art, chiptune sound, high scores, touch controls.</div>
+        <span class="go">Play in the browser →</span>
       </a>
       <a class="node sp" data-reveal href="isle/">
         <div class="hd">Playable here · 3D</div>
         <img src="assets/games/tinyisle.webp?v=2" width="315" height="250" alt="A purple critter hero with a backpack on a stone path below a row of brick and question blocks, with a warp pipe, coins and temple pillars behind" loading="lazy">
-        <div class="b"><b>Tiny Isle</b>A small open-world 3D platformer with a dash-pad speedway, ? blocks, warp pipes and a pressure-plate temple puzzle, drawn by a hand-written WebGL2 renderer with skinned characters, god rays and 12 sun shards to find.</div>
+        <div class="b"><b>Tiny Isle</b>A small open-world 3D platformer with a dash-pad speedway, question blocks, warp pipes and a pressure-plate temple puzzle, drawn by a hand-written WebGL2 renderer with skinned characters, god rays and 12 sun shards to find.</div>
+        <span class="go">Play in the browser →</span>
       </a>
     </div>
   </div></section>
@@ -213,6 +228,6 @@
   <p class="copy">© 2026 Ali Yiğit Yılmaz</p>
 </footer>
 
-<script src="main.js"></script>
+<script src="main.js?v=3"></script>
 </body>
 </html>
